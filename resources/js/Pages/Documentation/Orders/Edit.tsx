@@ -172,20 +172,20 @@ export default function Edit({
     };
 
     // Determine current OV Balance for validation
-    // If editing, we need to know the *current* available balance of the OV 
-    // PLUS the amount previously allocated to *this* order (to allow keeping it same).
     const currentOV = sales_orders.find(so => so.id.toString() === data.sales_order_id);
-    // If switching OV, use that OV's balance. If same OV, add back current order's tons.
+    const baseOvBalance = currentOV ? Number(currentOV.balance || 0) : 0;
+    const currentProgTons = Number(data.programmed_tons || 0);
+    // Saldo Disponible OV (TM) restando las Ton. Programadas de la orden
     const availableBalance = currentOV
-        ? (Number(currentOV.balance) + (order.sales_order_id == data.sales_order_id ? Number(order.programmed_tons || 0) : 0))
+        ? Math.max(0, baseOvBalance - currentProgTons)
         : 0;
 
     // Initialize balance display
     useEffect(() => {
-        if (currentOV && !data.balance) {
-            setData('balance', availableBalance.toString());
+        if (currentOV) {
+            setData('balance', availableBalance.toFixed(3));
         }
-    }, [currentOV]);
+    }, [currentOV, data.programmed_tons]);
 
 
     // Filter Clients
@@ -876,7 +876,7 @@ export default function Edit({
                                 <label className="block text-sm font-bold text-gray-700 mb-1">
                                     Saldo Disponible OV (TM)
                                 </label>
-                                <div className="text-xs text-gray-500 mb-1">Incluye tonelaje de esta orden ({order.programmed_tons} TM)</div>
+                                <div className="text-xs text-gray-500 mb-1">Descontando tonelaje de esta orden ({data.programmed_tons || 0} TM)</div>
                                 <input
                                     type="text"
                                     value={Number(availableBalance).toFixed(3)}
@@ -1006,16 +1006,16 @@ export default function Edit({
                                     className={`w-full rounded-lg shadow-sm focus:ring-indigo-500 py-2.5 px-3 font-bold ${
                                         (clientErrors.programmed_tons || errors.programmed_tons || (data.programmed_tons !== "" && Number(data.programmed_tons) <= 0))
                                             ? 'border-red-500 bg-red-50 focus:border-red-500'
-                                            : Number(data.programmed_tons) > Number(availableBalance)
+                                            : Number(data.programmed_tons) > Number(baseOvBalance)
                                             ? 'border-amber-400 focus:border-amber-500 bg-amber-50/40 text-amber-900'
                                             : 'border-gray-300 focus:border-indigo-500'
                                     }`}
                                     placeholder="0.00"
                                 />
-                                {Number(data.programmed_tons) > Number(availableBalance) && (
+                                {Number(data.programmed_tons) > Number(baseOvBalance) && (
                                     <p className="text-amber-700 text-[11px] mt-1 font-semibold flex items-center gap-1">
                                         <span>⚠️</span>
-                                        <span>Excede el saldo disponible ({availableBalance.toFixed(2)} TM) — Se permitirá guardar para ajuste de peso posterior.</span>
+                                        <span>Excede el saldo disponible ({baseOvBalance.toFixed(2)} TM) — Se permitirá guardar para ajuste de peso posterior.</span>
                                     </p>
                                 )}
                                 {(clientErrors.programmed_tons || errors.programmed_tons) && (

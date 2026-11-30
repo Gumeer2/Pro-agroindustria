@@ -88,22 +88,16 @@ export default function Access({
             ]);
             setActiveTab("pending");
 
-            // If ExitOperator has available orders, show selection modal
-            if (data.available_orders && data.available_orders.length > 0) {
-                setOrderSelectionModal({ logId: data.log.id, orders: data.available_orders });
-                setSelectedOrderIds([]);
-            } else {
-                Swal.fire({
-                    icon: "success",
-                    title: "Escaneado",
-                    text: data.message || "Operador agregado a pendientes.",
-                    toast: true,
-                    position: "top-end",
-                    showConfirmButton: false,
-                    timer: 3000,
-                    timerProgressBar: true,
-                });
-            }
+            Swal.fire({
+                icon: "success",
+                title: "Escaneado",
+                text: data.message || "Operador agregado a pendientes.",
+                toast: true,
+                position: "top-end",
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true,
+            });
 
             setQrInput("");
             setShowCamera(false);

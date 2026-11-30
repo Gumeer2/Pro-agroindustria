@@ -2948,6 +2948,37 @@ class DocumentationController extends Controller
 
         $query = ShipmentSamplingIncident::with(['shipmentOrder', 'user'])->latest('unlocked_at');
 
+        // Modo reporte: historial completo filtrable por fecha (día operativo 5:00 am) y almacén
+        if ($request->boolean('report')) {
+            $startDate = $request->input('start_date');
+            $endDate = $request->input('end_date') ?: $startDate;
+            if ($startDate) {
+                [$rangeStart, $rangeEnd] = OperationalTimeHelper::getOperationalRange($startDate, $endDate);
+                $query->whereBetween('unlocked_at', [$rangeStart, $rangeEnd]);
+            }
+            if ($warehouse) {
+                $query->where('warehouse', 'like', "%{$warehouse}%");
+            }
+            if ($folio) {
+                $query->where('order_folio', 'like', "%{$folio}%");
+            }
+
+            $warehouses = ShipmentSamplingIncident::whereNotNull('warehouse')
+                ->where('warehouse', '!=', '')
+                ->distinct()
+                ->orderBy('warehouse')
+                ->pluck('warehouse')
+                ->values();
+
+            return response()->json([
+                'incidents' => $query->limit(2000)->get()->map(fn ($inc) => $this->formatIncidentItem($inc)),
+                'warehouses' => $warehouses,
+            ]);
+        }
+
+        // Vista en vivo: solo incidencias desde el último corte de las 5:00 am
+        $query->where('unlocked_at', '>=', $this->incidentsCutoff());
+
         if ($warehouse) {
             $query->where('warehouse', 'like', "%{$warehouse}%");
         }
@@ -4172,12 +4203,27 @@ class DocumentationController extends Controller
         }
     }
 
+    /**
+     * Corte diario de las 5:00 am: la vista en vivo solo muestra incidencias posteriores al último corte.
+     * Los registros se conservan en base de datos para el reporte.
+     */
+    private function incidentsCutoff(): string
+    {
+        $now = now();
+        $cut = $now->copy()->setTime(5, 0, 0);
+        if ($now->lt($cut)) {
+            $cut->subDay();
+        }
+        return $cut->format('Y-m-d H:i:s');
+    }
+
     private function getSamplingIncidentsList(): array
     {
         $this->ensureSamplingIncidentsTable();
         $this->cleanDuplicateIncidents();
 
         return ShipmentSamplingIncident::with(['shipmentOrder', 'user'])
+            ->where('unlocked_at', '>=', $this->incidentsCutoff())
             ->latest('unlocked_at')
             ->limit(100)
             ->get()

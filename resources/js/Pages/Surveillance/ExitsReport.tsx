@@ -17,6 +17,8 @@ interface ReportRow {
     consignee: string;
     unit_type: string;
     plates: string;
+    is_entry_cancelled?: boolean;
+    cancel_reason?: string | null;
 }
 
 interface SummaryData {
@@ -359,18 +361,26 @@ export default function ExitsReport({
                                     <th className="border border-black px-1.5 py-2 whitespace-normal w-20">
                                         PLACAS
                                     </th>
+                                    <th className="border border-black px-2 py-2 whitespace-normal min-w-[140px]">
+                                        ESTATUS / MOTIVO
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-black">
                                 {rows.length === 0 ? (
                                     <tr>
-                                        <td colSpan={12} className="border border-black py-8 text-center text-gray-500 font-bold text-xs uppercase">
+                                        <td colSpan={13} className="border border-black py-8 text-center text-gray-500 font-bold text-xs uppercase">
                                             No se encontraron registros de salidas con los filtros seleccionados.
                                         </td>
                                     </tr>
                                 ) : (
                                     rows.map((row, index) => (
-                                        <tr key={index} className="hover:bg-gray-50 transition-colors">
+                                        <tr
+                                            key={index}
+                                            className={`transition-colors ${
+                                                row.is_entry_cancelled ? "bg-rose-50/70 hover:bg-rose-100/70" : "hover:bg-gray-50"
+                                            }`}
+                                        >
                                             <td className="border border-black px-1.5 py-2 font-black text-black">
                                                 {row.tons}
                                             </td>
@@ -406,6 +416,24 @@ export default function ExitsReport({
                                             </td>
                                             <td className="border border-black px-1.5 py-2 font-mono font-bold uppercase">
                                                 {row.plates}
+                                            </td>
+                                            <td className="border border-black px-2 py-2 text-left">
+                                                {row.is_entry_cancelled ? (
+                                                    <div className="space-y-0.5">
+                                                        <span className="inline-block px-1.5 py-0.5 rounded bg-rose-600 text-white font-black text-[8px] uppercase">
+                                                            ENTRADA CANCELADA
+                                                        </span>
+                                                        {row.cancel_reason && (
+                                                            <div className="text-[8.5px] font-bold text-rose-900 leading-snug">
+                                                                Motivo: {row.cancel_reason}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="font-bold text-emerald-800 uppercase text-[8.5px]">
+                                                        SALIDA AUTORIZADA
+                                                    </span>
+                                                )}
                                             </td>
                                         </tr>
                                     ))

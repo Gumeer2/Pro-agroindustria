@@ -1411,7 +1411,7 @@ class WeightTicketController extends Controller
         $operatorId = $exitOperator?->id;
         $operatorName = $exitOperator?->name ?? ($order->operator_name ?: 'N/A');
         $tractorPlate = $exitOperator?->tractor_plate ?? ($order->tractor_plate ?: 'N/A');
-        $trailerPlate = $exitOperator?->trailer_plate ?? ($order->trailer_plate ?: 'N/A');
+        $trailerPlate = !empty($order->trailer_plate) ? $order->trailer_plate : ($exitOperator?->trailer_plate ?: 'N/A');
         $transportLine = $exitOperator?->real_transport_line ?? ($exitOperator?->transport_line ?? ($order->transport_company ?? ($order->transporter->name ?? 'N/A')));
         $economicNumber = $exitOperator?->economic_number ?? ($order->economic_number ?? 'N/A');
 

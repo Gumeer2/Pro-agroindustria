@@ -100,6 +100,109 @@ class ExitOperatorController extends Controller
         }
     }
 
+    /**
+     * Determina si una asignación de operador aún se encuentra en proceso activo
+     * (pendiente de documentar, cargando, pendiente de destare en báscula, o dentro de planta sin salida en vigilancia).
+     */
+    private function isAssignmentInActiveProcess(ClientOperatorAssignment $assignment): bool
+    {
+        $destareStatus = strtolower(trim((string) ($assignment->destare_status ?? '')));
+        if (empty($destareStatus) || $destareStatus === 'pending') {
+            return true;
+        }
+
+        // Si cuenta con Orden de Embarque vinculada, verificar que esté completamente cerrada (salida en vigilancia)
+        if (!empty($assignment->shipment_order_id)) {
+            $oe = \App\Models\ShipmentOrder::find($assignment->shipment_order_id);
+            if ($oe && !in_array($oe->status, ['cancelled', 'closed'], true)) {
+                return true;
+            }
+        }
+
+        // Verificar también si la Orden de Carga vinculada sigue activa
+        if (!empty($assignment->loading_order_id)) {
+            $lo = \App\Models\LoadingOrder::find($assignment->loading_order_id);
+            if ($lo && !in_array($lo->status, ['cancelled', 'closed', 'completed'], true) && ($lo->destare_status ?? '') !== 'completed') {
+                return true;
+            }
+        }
+
+        // Verificar si el operador aún sigue dentro de planta en Vigilancia (sin salida registrada) para ese cliente
+        $inPlantLog = \App\Models\AccessLog::where('subject_id', $assignment->operator_id)
+            ->where(function ($q) {
+                $q->where('subject_type', \App\Models\ExitOperator::class)
+                  ->orWhere('subject_type', 'App\Models\ExitOperator')
+                  ->orWhere('subject_type', 'like', '%ExitOperator%');
+            })
+            ->whereIn('status', ['pending', 'in_plant'])
+            ->whereNull('exit_at')
+            ->with('shipmentOrders')
+            ->latest('id')
+            ->first();
+
+        if ($inPlantLog) {
+            $asgClientId = $assignment->salesOrder?->client_id;
+            if (!empty($assignment->shipment_order_id) && $inPlantLog->shipmentOrders->contains('id', $assignment->shipment_order_id)) {
+                return true;
+            }
+            if ($asgClientId && $inPlantLog->shipmentOrders->where('status', '!=', 'cancelled')->contains('client_id', $asgClientId)) {
+                return true;
+            }
+            if ($inPlantLog->shipmentOrders->isEmpty()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Obtiene la información del cliente con el que un operador tiene actualmente una asignación con proceso inconcluso.
+     */
+    private function getActiveProcessForOperator(int $operatorId, ?int $excludeAssignmentId = null): ?array
+    {
+        $assignments = ClientOperatorAssignment::with(['salesOrder.client'])
+            ->where('operator_id', $operatorId)
+            ->when($excludeAssignmentId, fn ($q) => $q->where('id', '!=', $excludeAssignmentId))
+            ->orderBy('id', 'desc')
+            ->get();
+
+        foreach ($assignments as $asg) {
+            if (!$asg->salesOrder || !$asg->salesOrder->client_id) {
+                continue;
+            }
+            if ($this->isAssignmentInActiveProcess($asg)) {
+                return [
+                    'assignment_id' => $asg->id,
+                    'client_id' => (int) $asg->salesOrder->client_id,
+                    'client_name' => $asg->salesOrder->client?->business_name ?? 'OTRO CLIENTE',
+                    'sales_order_folio' => $asg->salesOrder->folio ?? 'OV',
+                ];
+            }
+        }
+
+        // También verificar si existe una Orden de Embarque activa (no cancelada ni cerrada con salida) para este operador
+        $op = ExitOperator::find($operatorId);
+        if ($op && !empty($op->name)) {
+            $activeOe = \App\Models\ShipmentOrder::with(['client', 'sales_order'])
+                ->where('operator_name', $op->name)
+                ->whereNotIn('status', ['cancelled', 'closed'])
+                ->latest('created_at')
+                ->first();
+            if ($activeOe && ($activeOe->client_id || $activeOe->sales_order?->client_id)) {
+                $oeClientId = (int) ($activeOe->client_id ?: $activeOe->sales_order->client_id);
+                return [
+                    'assignment_id' => null,
+                    'client_id' => $oeClientId,
+                    'client_name' => $activeOe->client?->business_name ?? $activeOe->client_name ?? 'OTRO CLIENTE',
+                    'sales_order_folio' => $activeOe->sales_order?->folio ?? $activeOe->folio,
+                ];
+            }
+        }
+
+        return null;
+    }
+
     public function create(Request $request)
     {
         $this->ensurePartNumberColumn();
@@ -120,8 +223,15 @@ class ExitOperatorController extends Controller
         }
 
         $clients = $clientMatch ? collect([$clientMatch]) : Client::orderBy('business_name')->get(['id', 'business_name', 'rfc', 'bag_types']);
+
+        // Detectar para todos los operadores si ya tienen una asignación con proceso activo/inconcluso
         $operators = ExitOperator::with('clients')->orderBy('name')->get()->map(function ($op) {
             $op->client_ids = $op->clients->pluck('id')->values()->toArray();
+            $activeProc = $this->getActiveProcessForOperator((int) $op->id);
+            $op->active_client_id = $activeProc['client_id'] ?? null;
+            $op->active_client_name = $activeProc['client_name'] ?? null;
+            $op->active_sales_order_folio = $activeProc['sales_order_folio'] ?? null;
+            $op->active_assignment_id = $activeProc['assignment_id'] ?? null;
             return $op;
         });
 
@@ -271,7 +381,19 @@ class ExitOperatorController extends Controller
                 return back()->withErrors(['operator_id' => 'El operador seleccionado no tiene ningún cliente asignado y no puede ser procesado.']);
             }
 
-            $salesOrder = SalesOrder::findOrFail($validated['sales_order_id']);
+            $salesOrder = SalesOrder::with('client')->findOrFail($validated['sales_order_id']);
+
+            // Validar que el operador NO tenga una asignación activa con otro cliente cuyo proceso aún no haya terminado en general
+            $activeProcess = $this->getActiveProcessForOperator(
+                (int) $operator->id,
+                !empty($validated['assignment_id']) ? (int) $validated['assignment_id'] : null
+            );
+
+            if ($activeProcess && (int) $activeProcess['client_id'] !== (int) $salesOrder->client_id) {
+                return back()->withErrors([
+                    'operator_id' => "El operador {$operator->name} ya cuenta con una asignación activa que aún no ha terminado todo el proceso en general. No se le puede asignar a otro cliente hasta que concluya todo su proceso."
+                ]);
+            }
 
             if ($isClientUser) {
                 $clientMatch = Client::where('business_name', $user->name)

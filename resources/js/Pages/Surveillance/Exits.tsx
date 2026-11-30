@@ -95,7 +95,7 @@ export default function Exits({
         );
     };
 
-    // Cancel authorized entry and delete in-plant access record
+    // Cancel authorized entry, ask for reason, remove from exits and record in report
     const handleCancelEntry = (log: any) => {
         const opName = log.subject?.operator_name || log.subject?.name || "este operador";
         const tracto = log.subject?.tractor_plate ? ` (Tracto: ${log.subject.tractor_plate})` : "";
@@ -103,27 +103,41 @@ export default function Exits({
         Swal.fire({
             title: "¿Cancelar entrada a planta?",
             html: `
-                <div class="text-left text-sm text-slate-700 space-y-2">
-                    <p>Se cancelará el ingreso del operador <b>${opName}</b>${tracto}.</p>
-                    <p class="text-xs text-slate-500">Se eliminará el registro de entrada actual y se desvincularán las órdenes asociadas. El operador podrá registrar un nuevo ingreso cuando corresponda.</p>
+                <div class="text-left text-sm text-slate-700 space-y-2 mb-2">
+                    <p>Se cancelará la entrada del operador <b>${opName}</b>${tracto}.</p>
                 </div>
             `,
+            input: "textarea",
+            inputLabel: "Motivo de cancelación *",
+            inputPlaceholder: "Escriba el motivo de cancelación...",
+            inputAttributes: {
+                "aria-label": "Motivo de cancelación de entrada",
+                rows: "3",
+            },
             icon: "warning",
             showCancelButton: true,
             confirmButtonColor: "#e11d48",
             cancelButtonColor: "#64748b",
             confirmButtonText: "Sí, Cancelar Entrada",
             cancelButtonText: "No, Volver",
+            inputValidator: (value) => {
+                if (!value || !value.trim()) {
+                    return "Por favor ingrese el motivo por el cual se canceló la entrada.";
+                }
+                return null;
+            },
         }).then((result) => {
-            if (result.isConfirmed) {
+            if (result.isConfirmed && result.value) {
+                const reason = String(result.value).trim();
                 router.delete(route("surveillance.destroy", log.id), {
+                    data: { reason },
                     preserveScroll: true,
                     onSuccess: () => {
                         setInPlantLogs((curr) => curr.filter((l) => l.id !== log.id));
                         Swal.fire({
                             icon: "success",
                             title: "Entrada Cancelada",
-                            text: `Se ha cancelado la entrada de ${opName} y se eliminó el registro.`,
+                            text: `Se ha cancelado la entrada de ${opName} y se registró el motivo en el reporte de salidas.`,
                             timer: 3000,
                             showConfirmButton: false,
                         });
@@ -938,9 +952,7 @@ export default function Exits({
                                                 {/* Column 6: Actions */}
                                                 <td className="px-2 py-2.5 whitespace-nowrap text-center">
                                                     <div className="flex flex-col gap-1 items-stretch justify-center w-32 mx-auto">
-                                                        {orders.length === 0 || isPendingLog ? (
-                                                            <span className="text-xs text-slate-400 italic">Sin acciones</span>
-                                                        ) : (
+                                                        {!isPendingLog && orders.length > 0 && (
                                                             <>
                                                                 {!canExit ? (
                                                                     <button
@@ -973,19 +985,19 @@ export default function Exits({
                                                                         <span>Marcar Salida</span>
                                                                     </button>
                                                                 )}
-
-                                                                {/* Botón Cancelar Entrada */}
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => handleCancelEntry(log)}
-                                                                    className="text-rose-700 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 hover:border-rose-600 px-2 py-1 rounded-lg transition-all shadow-2xs hover:shadow-xs font-bold text-[10px] uppercase inline-flex items-center justify-center gap-1 cursor-pointer"
-                                                                    title="Cancelar entrada de este operador y borrar registro de planta"
-                                                                >
-                                                                    <Ban className="w-3 h-3 flex-shrink-0" />
-                                                                    <span>Cancelar Entrada</span>
-                                                                </button>
                                                             </>
                                                         )}
+
+                                                        {/* Botón Cancelar Entrada */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleCancelEntry(log)}
+                                                            className="text-rose-700 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 hover:border-rose-600 px-2 py-1 rounded-lg transition-all shadow-2xs hover:shadow-xs font-bold text-[10px] uppercase inline-flex items-center justify-center gap-1 cursor-pointer"
+                                                            title="Cancelar entrada de este operador y registrar motivo en el reporte"
+                                                        >
+                                                            <Ban className="w-3 h-3 flex-shrink-0" />
+                                                            <span>Cancelar Entrada</span>
+                                                        </button>
                                                     </div>
                                                 </td>
                                             </tr>

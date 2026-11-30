@@ -537,6 +537,97 @@ export default function ShipmentProcess({
         });
     }, [incidents, incidentsSearch]);
 
+    // Reporte histórico de incidencias (filtrable por fecha y almacén)
+    const todayStr = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const [isIncidentsReportOpen, setIsIncidentsReportOpen] = useState(false);
+    const [reportStart, setReportStart] = useState(todayStr());
+    const [reportEnd, setReportEnd] = useState(todayStr());
+    const [reportWarehouse, setReportWarehouse] = useState("");
+    const [reportRows, setReportRows] = useState<any[]>([]);
+    const [reportWarehouses, setReportWarehouses] = useState<string[]>([]);
+    const [reportLoading, setReportLoading] = useState(false);
+
+    const fetchIncidentsReport = async () => {
+        setReportLoading(true);
+        try {
+            const res = await axios.get(route("documentation.shipment-orders.sampling-incidents"), {
+                params: {
+                    report: 1,
+                    start_date: reportStart,
+                    end_date: reportEnd,
+                    warehouse: reportWarehouse || undefined,
+                },
+            });
+            setReportRows(res.data?.incidents || []);
+            setReportWarehouses(res.data?.warehouses || []);
+        } catch (e) {
+            console.error("Error al cargar reporte de incidencias:", e);
+        } finally {
+            setReportLoading(false);
+        }
+    };
+
+    const printIncidentsReport = () => {
+        const esc = (v: any) =>
+            String(v ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        const rowsHtml = reportRows.length
+            ? reportRows
+                  .map(
+                      (inc: any) => `<tr>
+                        <td>${esc(inc.order_folio || "N/A")}</td>
+                        <td>${esc(inc.warehouse || "N/A")}</td>
+                        <td>${esc(inc.unlocked_by_name || "N/A")}</td>
+                        <td>${esc(inc.unlocked_at_formatted || "N/A")}</td>
+                        <td style="text-align:center">${esc(inc.unlock_count || 1)}</td>
+                        <td>${esc(inc.assistant_name || "No asignado")}</td>
+                        <td>${esc(inc.reason || "")}</td>
+                    </tr>`
+                  )
+                  .join("")
+            : `<tr><td colspan="7" style="text-align:center;padding:20px">No hay incidencias con los filtros seleccionados.</td></tr>`;
+
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8" />
+            <title>Reporte de Incidencias de Muestreo</title>
+            <style>
+                @page { size: landscape; margin: 10mm; }
+                body { font-family: Arial, sans-serif; color: #000; font-size: 11px; }
+                h1 { font-size: 16px; margin: 0 0 4px; }
+                p { margin: 0 0 10px; font-size: 11px; }
+                table { width: 100%; border-collapse: collapse; }
+                th, td { border: 1px solid #000; padding: 5px 6px; text-align: left; vertical-align: top; }
+                th { background: #e5e5e5; text-transform: uppercase; font-size: 10px; }
+            </style></head><body>
+            <h1>Reporte de Incidencias de Muestreo</h1>
+            <p>${esc(reportRows.length)} registro(s) &bull; Del ${esc(reportStart)} al ${esc(reportEnd)} &bull; Almacén: ${esc(reportWarehouse || "Todos")}</p>
+            <table><thead><tr>
+                <th>Folio Orden</th><th>Almacén</th><th>Quién Desbloqueó</th><th>Fecha y Hora</th><th>Veces</th><th>Auxiliar de Muestras</th><th>Motivo / Detalle</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table>
+            </body></html>`;
+
+        const w = window.open("", "_blank", "width=1100,height=800");
+        if (!w) return;
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+        w.focus();
+        setTimeout(() => {
+            w.print();
+        }, 400);
+    };
+
+    useEffect(() => {
+        if (isIncidentsReportOpen) {
+            fetchIncidentsReport();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isIncidentsReportOpen]);
+
     // Active Warehouse & Cubicle Selection
     const [selectedWarehouseId, setSelectedWarehouseId] = useState<number>(() => {
         const saved = typeof window !== "undefined" ? localStorage.getItem("shipment_process_selected_warehouse") : null;
@@ -1773,8 +1864,8 @@ export default function ShipmentProcess({
                 shipment_order_id: scannedOrder.id,
                 lot_id: selectedLotId,
                 warehouse: warehouse || `Almacen ${selectedWarehouseId}`,
-                squad_leader: squadLeader || null,
-                loading_assistant: loadingAssistant || null,
+                squad_leader: isEnvasado ? (squadLeader || null) : null,
+                loading_assistant: isEnvasado ? (loadingAssistant || null) : null,
                 stowage_count: stowageCount ? parseInt(stowageCount, 10) : null,
             });
 
@@ -2306,6 +2397,15 @@ export default function ShipmentProcess({
                                 </div>
                                 <button
                                     type="button"
+                                    onClick={() => setIsIncidentsReportOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black uppercase tracking-wide transition shadow-2xs cursor-pointer whitespace-nowrap"
+                                    title="Reporte de incidencias por fecha y almacén"
+                                >
+                                    <FileText className="w-4 h-4" />
+                                    <span>Reportes</span>
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={refreshIncidents}
                                     className="p-1.5 bg-white hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl transition shadow-2xs cursor-pointer"
                                     title="Actualizar tabla de incidencias"
@@ -2392,6 +2492,119 @@ export default function ShipmentProcess({
                                 </tbody>
                             </table>
                         </div>
+
+                        {/* Modal Reporte de Incidencias */}
+                        {isIncidentsReportOpen && (
+                            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
+                                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[90vh] flex flex-col print:shadow-none print:max-h-none print:max-w-none">
+                                    <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 print:hidden">
+                                        <h4 className="text-base font-black text-amber-950 flex items-center gap-2">
+                                            <FileText className="w-5 h-5 text-amber-500" />
+                                            Reporte de Incidencias de Muestreo
+                                        </h4>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsIncidentsReportOpen(false)}
+                                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 cursor-pointer"
+                                        >
+                                            <X className="w-5 h-5" />
+                                        </button>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-end gap-3 px-6 py-4 border-b border-gray-100 bg-amber-50/50 print:hidden">
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">Fecha inicial</label>
+                                            <input
+                                                type="date"
+                                                value={reportStart}
+                                                onChange={(e) => setReportStart(e.target.value)}
+                                                className="rounded-xl border border-amber-200 text-xs font-bold py-1.5 px-3 focus:border-amber-500 focus:ring-0"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">Fecha final</label>
+                                            <input
+                                                type="date"
+                                                value={reportEnd}
+                                                onChange={(e) => setReportEnd(e.target.value)}
+                                                className="rounded-xl border border-amber-200 text-xs font-bold py-1.5 px-3 focus:border-amber-500 focus:ring-0"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">Almacén</label>
+                                            <select
+                                                value={reportWarehouse}
+                                                onChange={(e) => setReportWarehouse(e.target.value)}
+                                                className="rounded-xl border border-amber-200 text-xs font-bold py-1.5 px-3 pr-8 focus:border-amber-500 focus:ring-0"
+                                            >
+                                                <option value="">Todos los almacenes</option>
+                                                {reportWarehouses.map((w) => (
+                                                    <option key={w} value={w}>
+                                                        {w}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={fetchIncidentsReport}
+                                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase cursor-pointer"
+                                        >
+                                            {reportLoading ? "Buscando..." : "Filtrar"}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={printIncidentsReport}
+                                            className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                            <Printer className="w-4 h-4" />
+                                            Imprimir
+                                        </button>
+                                    </div>
+
+                                    <div className="overflow-auto px-6 py-4">
+                                        <p className="text-xs font-bold text-slate-600 mb-2">
+                                            {reportRows.length} {reportRows.length === 1 ? "registro" : "registros"}
+                                            {reportWarehouse ? ` • ${reportWarehouse}` : ""} • {reportStart} al {reportEnd}
+                                        </p>
+                                        <table className="w-full min-w-[800px] text-left text-xs border-collapse">
+                                            <thead>
+                                                <tr className="bg-amber-100/80 border-b border-amber-200 text-amber-950 font-bold uppercase text-[11px]">
+                                                    <th className="py-2 px-3">Folio Orden</th>
+                                                    <th className="py-2 px-3">Almacén</th>
+                                                    <th className="py-2 px-3">Quién Desbloqueó</th>
+                                                    <th className="py-2 px-3">Fecha y Hora</th>
+                                                    <th className="py-2 px-3 text-center">Veces</th>
+                                                    <th className="py-2 px-3">Auxiliar de Muestras</th>
+                                                    <th className="py-2 px-3">Motivo / Detalle</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-amber-100 text-slate-700">
+                                                {reportRows.length > 0 ? (
+                                                    reportRows.map((inc: any) => (
+                                                        <tr key={inc.id}>
+                                                            <td className="py-2 px-3 font-mono font-bold">{inc.order_folio || "N/A"}</td>
+                                                            <td className="py-2 px-3">{inc.warehouse || "N/A"}</td>
+                                                            <td className="py-2 px-3 font-bold">{inc.unlocked_by_name || "N/A"}</td>
+                                                            <td className="py-2 px-3 font-mono whitespace-nowrap">{inc.unlocked_at_formatted || "N/A"}</td>
+                                                            <td className="py-2 px-3 text-center font-bold">{inc.unlock_count || 1}</td>
+                                                            <td className="py-2 px-3">{inc.assistant_name || "No asignado"}</td>
+                                                            <td className="py-2 px-3">{inc.reason || ""}</td>
+                                                        </tr>
+                                                    ))
+                                                ) : (
+                                                    <tr>
+                                                        <td colSpan={7} className="py-8 text-center text-slate-400 font-medium">
+                                                            {reportLoading ? "Cargando..." : "No hay incidencias con los filtros seleccionados."}
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -2664,90 +2877,94 @@ export default function ShipmentProcess({
                                         </>
                                     )}
 
-                                    {/* Encargado de Cuadrilla */}
-                                    <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                                            Encargado de Cuadrilla
-                                        </label>
-                                        <SquadLeaderDropdown
-                                            value={squadLeader}
-                                            initialSquadLeaders={squad_leaders}
-                                            onChange={(name) => setSquadLeader(name)}
-                                        />
-                                    </div>
-
-                                    {/* Auxiliar de Carga */}
-                                    <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                                            Auxiliar de Carga
-                                        </label>
-                                        <LoadingAssistantDropdown
-                                            value={loadingAssistant}
-                                            initialAssistants={assistants}
-                                            onChange={(name) => setLoadingAssistant(name)}
-                                        />
-
-                                        {/* Validación de asignación del auxiliar seleccionado */}
-                                        {selectedAssistantAssignment ? (
-                                            <>
-                                                <div className="mt-1.5 flex items-center justify-between text-xs bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1 text-indigo-900 font-bold">
-                                                    <span className="flex items-center gap-1.5">
-                                                        <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                                        <span>
-                                                            Auxiliar asignado en {selectedAssistantAssignment.warehouseName}:{" "}
-                                                            <strong className="text-indigo-950">
-                                                                {selectedAssistantAssignment.assistantName}
-                                                            </strong>
-                                                        </span>
-                                                    </span>
-                                                </div>
-
-                                                {/* Ensacadoras y tolva asignadas a este auxiliar */}
-                                                <div className="mt-2 p-2 rounded-xl bg-slate-50 border border-indigo-100 flex items-center justify-between flex-wrap gap-2 text-xs">
-                                                    <div className="flex items-center gap-2">
-                                                        <Settings className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                                        <span className="font-bold text-gray-700 text-[11px]">Ensacadoras Operativas:</span>
-                                                        <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono font-bold text-[11px]">
-                                                            Izq: {selectedAssistantAssignment.leftTag}
-                                                        </span>
-                                                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold text-[11px]">
-                                                            Der: {selectedAssistantAssignment.rightTag}
-                                                        </span>
-                                                    </div>
-                                                    <span className="text-[10px] font-bold text-indigo-600">
-                                                        Tolva {selectedAssistantAssignment.hopperTag}
-                                                    </span>
-                                                </div>
-                                            </>
-                                        ) : loadingAssistant ? (
-                                            <>
-                                                <div className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5 font-semibold">
-                                                    <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                                    <span>
-                                                        El auxiliar <strong className="font-bold">{loadingAssistant}</strong> no tiene tolva ni ensacadoras asignadas.
-                                                    </span>
-                                                </div>
-
-                                                <div className="mt-2 p-2 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between flex-wrap gap-2 text-xs">
-                                                    <div className="flex items-center gap-2">
-                                                        <Settings className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                                                        <span className="font-bold text-gray-500 text-[11px]">Ensacadoras Operativas:</span>
-                                                        <span className="px-2 py-0.5 rounded bg-gray-200 text-gray-600 font-mono font-bold text-[11px]">
-                                                            Sin asignación
-                                                        </span>
-                                                    </div>
-                                                    <span className="text-[10px] font-bold text-gray-400">
-                                                        Sin tolva asignada
-                                                    </span>
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <div className="mt-1.5 text-[11px] text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
-                                                <Info className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                                                <span>Seleccione un auxiliar de carga para ver su tolva y ensacadoras asignadas.</span>
+                                    {/* Encargado de Cuadrilla y Auxiliar de Carga (Solo para Envasado) */}
+                                    {isEnvasado && (
+                                        <>
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                                                    Encargado de Cuadrilla
+                                                </label>
+                                                <SquadLeaderDropdown
+                                                    value={squadLeader}
+                                                    initialSquadLeaders={squad_leaders}
+                                                    onChange={(name) => setSquadLeader(name)}
+                                                />
                                             </div>
-                                        )}
-                                    </div>
+
+                                            {/* Auxiliar de Carga */}
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                                                    Auxiliar de Carga
+                                                </label>
+                                                <LoadingAssistantDropdown
+                                                    value={loadingAssistant}
+                                                    initialAssistants={assistants}
+                                                    onChange={(name) => setLoadingAssistant(name)}
+                                                />
+
+                                                {/* Validación de asignación del auxiliar seleccionado */}
+                                                {selectedAssistantAssignment ? (
+                                                    <>
+                                                        <div className="mt-1.5 flex items-center justify-between text-xs bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1 text-indigo-900 font-bold">
+                                                            <span className="flex items-center gap-1.5">
+                                                                <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                                                <span>
+                                                                    Auxiliar asignado en {selectedAssistantAssignment.warehouseName}:{" "}
+                                                                    <strong className="text-indigo-950">
+                                                                        {selectedAssistantAssignment.assistantName}
+                                                                    </strong>
+                                                                </span>
+                                                            </span>
+                                                        </div>
+
+                                                        {/* Ensacadoras y tolva asignadas a este auxiliar */}
+                                                        <div className="mt-2 p-2 rounded-xl bg-slate-50 border border-indigo-100 flex items-center justify-between flex-wrap gap-2 text-xs">
+                                                            <div className="flex items-center gap-2">
+                                                                <Settings className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                                                <span className="font-bold text-gray-700 text-[11px]">Ensacadoras Operativas:</span>
+                                                                <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono font-bold text-[11px]">
+                                                                    Izq: {selectedAssistantAssignment.leftTag}
+                                                                </span>
+                                                                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold text-[11px]">
+                                                                    Der: {selectedAssistantAssignment.rightTag}
+                                                                </span>
+                                                            </div>
+                                                            <span className="text-[10px] font-bold text-indigo-600">
+                                                                Tolva {selectedAssistantAssignment.hopperTag}
+                                                            </span>
+                                                        </div>
+                                                    </>
+                                                ) : loadingAssistant ? (
+                                                    <>
+                                                        <div className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5 font-semibold">
+                                                            <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                                            <span>
+                                                                El auxiliar <strong className="font-bold">{loadingAssistant}</strong> no tiene tolva ni ensacadoras asignadas.
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="mt-2 p-2 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between flex-wrap gap-2 text-xs">
+                                                            <div className="flex items-center gap-2">
+                                                                <Settings className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                                                                <span className="font-bold text-gray-500 text-[11px]">Ensacadoras Operativas:</span>
+                                                                <span className="px-2 py-0.5 rounded bg-gray-200 text-gray-600 font-mono font-bold text-[11px]">
+                                                                    Sin asignación
+                                                                </span>
+                                                            </div>
+                                                            <span className="text-[10px] font-bold text-gray-400">
+                                                                Sin tolva asignada
+                                                            </span>
+                                                        </div>
+                                                    </>
+                                                ) : (
+                                                    <div className="mt-1.5 text-[11px] text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+                                                        <Info className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                                                        <span>Seleccione un auxiliar de carga para ver su tolva y ensacadoras asignadas.</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </>
+                                    )}
 
                                     {/* Encargado de Almacén / Turno */}
                                     <div>

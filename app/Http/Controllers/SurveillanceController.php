@@ -315,7 +315,9 @@ class SurveillanceController extends Controller
                   ->orWhereHas('loadingOrders.weight_ticket', fn($w) => $w->where('weighing_status', '!=', 'cancelled'));
             })
             ->whereDoesntHave('accessLogs', function ($q) {
-                $q->where('access_logs.status', 'in_plant')->whereNull('access_logs.exit_at');
+                $q->where(function ($sq) {
+                    $sq->where('access_logs.status', 'in_plant')->whereNull('access_logs.exit_at');
+                })->orWhere('access_logs.notes', 'like', '%[ENTRADA CANCELADA:%');
             })
             ->with(['weight_ticket', 'loadingOrders.weight_ticket'])
             ->get();
@@ -477,7 +479,9 @@ class SurveillanceController extends Controller
                   });
             })
             ->whereDoesntHave('accessLogs', function ($q) {
-                $q->where('access_logs.status', 'in_plant')->whereNull('access_logs.exit_at');
+                $q->where(function ($sq) {
+                    $sq->where('access_logs.status', 'in_plant')->whereNull('access_logs.exit_at');
+                })->orWhere('access_logs.notes', 'like', '%[ENTRADA CANCELADA:%');
             })
             ->orderBy('created_at', 'desc')
             ->get()
@@ -722,13 +726,17 @@ class SurveillanceController extends Controller
             return null;
         }
 
-        // Si todas sus asignaciones ya están destaradas, verificar si ya se le marcó salida en vigilancia
+        // Si todas sus asignaciones ya están destaradas, verificar si ya se le marcó salida en vigilancia (excluyendo entradas canceladas)
         $hasMarkedExit = AccessLog::whereIn('subject_id', $candidateOperatorIds)
             ->where(function ($q) {
                 $q->where('subject_type', 'App\Models\ExitOperator')
                   ->orWhere('subject_type', 'like', '%ExitOperator%');
             })
             ->whereNotNull('exit_at')
+            ->where(function ($q) {
+                $q->whereNull('notes')
+                  ->orWhere('notes', 'not like', '%[ENTRADA CANCELADA:%');
+            })
             ->exists();
 
         // Si ya cuenta con salida en vigilancia o todas sus asignaciones fueron destaradas
@@ -939,18 +947,120 @@ class SurveillanceController extends Controller
     }
 
     /**
-     * Delete / Cancel access log
+     * Delete / Cancel access log (when cancelling entry from Exits, records reason, closes trip like an exit, and adds to Exits Report)
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $log = AccessLog::with('subject')->findOrFail($id);
+        $reason = trim((string) $request->input('reason', ''));
+        $now = Carbon::now();
+
+        if (str_starts_with((string) $id, 'order-')) {
+            $orderId = substr((string) $id, 6);
+            $firstOrder = ShipmentOrder::findOrFail($orderId);
+            $opName = trim((string) ($firstOrder->operator_name ?? ''));
+            $tractorPlate = trim((string) ($firstOrder->tractor_plate ?? ''));
+
+            // Find all active unentered orders for this same operator/unit
+            $groupedOrdersQuery = ShipmentOrder::whereNotIn('status', ['cancelled', 'closed', 'completed']);
+            if (!empty($opName)) {
+                $groupedOrdersQuery->where('operator_name', $opName);
+                if (!empty($tractorPlate) && $tractorPlate !== 'S/P') {
+                    $groupedOrdersQuery->where('tractor_plate', $tractorPlate);
+                }
+            } else {
+                $groupedOrdersQuery->where('id', $firstOrder->id);
+            }
+            $groupedOrders = $groupedOrdersQuery->get();
+            if ($groupedOrders->isEmpty()) {
+                $groupedOrders = collect([$firstOrder]);
+            }
+
+            $subject = null;
+            if (!empty($opName)) {
+                $subject = ExitOperator::where('name', $opName)->first();
+            }
+            if (!$subject && !empty($tractorPlate) && $tractorPlate !== 'S/P') {
+                $subject = ExitOperator::where('tractor_plate', $tractorPlate)->first();
+            }
+            if (!$subject && !empty($opName)) {
+                $subject = ExitOperator::firstOrCreate(
+                    ['name' => $opName],
+                    [
+                        'tractor_plate'   => $tractorPlate ?: 'S/P',
+                        'trailer_plate'   => $firstOrder->trailer_plate ?? 'S/P',
+                        'economic_number' => $firstOrder->economic_number ?? 'S/N',
+                        'transport_line'  => $firstOrder->transporter_line ?? $firstOrder->transport_company ?? 'N/A',
+                        'license'         => $firstOrder->driver_license ?? 'N/A',
+                        'unit_type'       => $firstOrder->unit_type ?? 'N/A',
+                        'status'          => 'active',
+                    ]
+                );
+            }
+
+            $cancelReasonText = $reason !== '' ? $reason : 'Entrada cancelada en vigilancia';
+            $log = AccessLog::create([
+                'subject_id'       => $subject?->id,
+                'subject_type'     => $subject ? ExitOperator::class : null,
+                'status'           => 'completed',
+                'entry_at'         => $firstOrder->created_at ?? $now,
+                'exit_at'          => $now,
+                'checklist_passed' => false,
+                'user_id'          => auth()->id(),
+                'notes'            => "[ENTRADA CANCELADA: {$cancelReasonText}]",
+            ]);
+
+            $orderIds = $groupedOrders->pluck('id')->toArray();
+            $log->shipmentOrders()->sync($orderIds);
+
+            $operatorName = $opName ?: ($subject?->name ?? 'Operador');
+            return back()->with('success', "Se canceló la entrada del operador {$operatorName} y se registró el motivo en el reporte de salidas.");
+        }
+
+        $log = AccessLog::with(['subject', 'shipmentOrders'])->findOrFail($id);
         $operatorName = $log->subject?->operator_name ?? $log->subject?->name ?? 'Operador';
 
-        // Detach linked shipment orders so they remain available and unlinked
+        // If a cancellation reason was provided (or if the log is already in_plant / has orders in Exits module),
+        // cancel only the entry (keeping ShipmentOrders and Assignments active so the operator can be scanned again)
+        // and record the cancelled entry in the Exits Report.
+        if ($reason !== '' || $log->status === 'in_plant' || $log->shipmentOrders->isNotEmpty()) {
+            $cancelReasonText = $reason !== '' ? $reason : 'Entrada cancelada en vigilancia';
+            $cancelNote = "[ENTRADA CANCELADA: {$cancelReasonText}]";
+            $notes = $log->notes ? ($log->notes . " | " . $cancelNote) : $cancelNote;
+
+            // Ensure any unlinked active orders for this operator are linked to this log so the report shows them and they don't stay in Exits as "Por Ingresar"
+            $linkedOrderIds = $log->shipmentOrders->pluck('id')->toArray();
+            if ($log->subject) {
+                $opName = trim((string) ($log->subject->operator_name ?? $log->subject->name ?? ''));
+                $tractorPlate = trim((string) ($log->subject->tractor_plate ?? ''));
+                if (!empty($opName)) {
+                    $extraOrdersQuery = ShipmentOrder::whereNotIn('status', ['cancelled', 'closed', 'completed'])
+                        ->where('operator_name', $opName);
+                    if (!empty($tractorPlate) && $tractorPlate !== 'S/P') {
+                        $extraOrdersQuery->where('tractor_plate', $tractorPlate);
+                    }
+                    $extraOrderIds = $extraOrdersQuery->pluck('id')->toArray();
+                    if (!empty($extraOrderIds)) {
+                        $linkedOrderIds = array_values(array_unique(array_merge($linkedOrderIds, $extraOrderIds)));
+                        $log->shipmentOrders()->sync($linkedOrderIds);
+                    }
+                }
+            }
+
+            $log->update([
+                'entry_at' => $log->entry_at ?? $log->created_at ?? $now,
+                'exit_at'  => $now,
+                'status'   => 'completed',
+                'notes'    => $notes,
+            ]);
+
+            return back()->with('success', "Se canceló la entrada del operador {$operatorName} y se registró el motivo en el reporte de salidas.");
+        }
+
+        // Fallback for deleting a pending/rejected log in Access module without reason
         $log->shipmentOrders()->detach();
         $log->delete();
 
-        return back()->with('success', "Se canceló la entrada del operador {$operatorName} y se eliminó el registro de planta.");
+        return back()->with('success', "Se eliminó el registro del operador {$operatorName}.");
     }
 
     /**
@@ -2245,12 +2355,21 @@ class SurveillanceController extends Controller
             $subject = $log->subject;
             $orders = $log->shipmentOrders;
 
+            $isEntryCancelled = false;
+            $cancelReason = null;
+            if (!empty($log->notes) && preg_match('/\[ENTRADA CANCELADA:\s*(.*?)\]/i', (string) $log->notes, $matches)) {
+                $isEntryCancelled = true;
+                $cancelReason = trim($matches[1]);
+            }
+
             if ($orders && $orders->count() > 0) {
                 foreach ($orders as $order) {
                     $ticket = $this->resolveOrderTicket($order);
 
                     $tons = 0.0;
-                    if ($ticket && $ticket->net_weight > 0) {
+                    if ($isEntryCancelled) {
+                        $tons = 0.0;
+                    } elseif ($ticket && $ticket->net_weight > 0) {
                         $tons = $ticket->net_weight >= 100 ? ($ticket->net_weight / 1000) : (float)$ticket->net_weight;
                     } elseif ($order->items && $order->items->sum('quantity') > 0) {
                         $tons = (float)$order->items->sum('quantity');
@@ -2266,20 +2385,22 @@ class SurveillanceController extends Controller
                     $consigneeName = $order->consigned_to ?? $order->consignee ?? $order->destination ?? $clientName;
 
                     $allRows[] = [
-                        'order_id'        => $order->id,
-                        'tons'            => number_format($tons, 3, '.', ''),
-                        'tons_raw'        => $tons,
-                        'order_folio'     => $order->folio ?? $order->id,
-                        'ticket_folio'    => $ticket?->ticket_number ?? $ticket?->folio ?? 'S/T',
-                        'exit_date'       => $exitDateTime ? Carbon::parse($exitDateTime)->format('d/m/Y') : Carbon::parse($startDate)->format('d/m/Y'),
-                        'caseta_time'     => $entryDateTime ? Carbon::parse($entryDateTime)->format('h:i a') : '09:00 a. m.',
-                        'product'         => $productName,
-                        'operator_name'   => $order->operator_name ?? $subject?->name ?? 'N/A',
-                        'transport_line'  => $order->transport_company ?? $subject?->transport_line ?? 'N/A',
-                        'client'          => $clientName,
-                        'consignee'       => $consigneeName,
-                        'unit_type'       => $order->unit_type ?? $subject?->unit_type ?? 'FULL PLATAFORMA',
-                        'plates'          => $order->tractor_plate ?? $subject?->tractor_plate ?? 'S/P',
+                        'order_id'          => $order->id,
+                        'tons'              => number_format($tons, 3, '.', ''),
+                        'tons_raw'          => $tons,
+                        'order_folio'       => $order->folio ?? $order->id,
+                        'ticket_folio'      => $isEntryCancelled ? 'CANCELADA' : ($ticket?->ticket_number ?? $ticket?->folio ?? 'S/T'),
+                        'exit_date'         => $exitDateTime ? Carbon::parse($exitDateTime)->format('d/m/Y') : Carbon::parse($startDate)->format('d/m/Y'),
+                        'caseta_time'       => $entryDateTime ? Carbon::parse($entryDateTime)->format('h:i a') : '09:00 a. m.',
+                        'product'           => $productName,
+                        'operator_name'     => $order->operator_name ?? $subject?->name ?? 'N/A',
+                        'transport_line'    => $order->transport_company ?? $subject?->transport_line ?? 'N/A',
+                        'client'            => $clientName,
+                        'consignee'         => $consigneeName,
+                        'unit_type'         => $order->unit_type ?? $subject?->unit_type ?? 'FULL PLATAFORMA',
+                        'plates'            => $order->tractor_plate ?? $subject?->tractor_plate ?? 'S/P',
+                        'is_entry_cancelled'=> $isEntryCancelled,
+                        'cancel_reason'     => $cancelReason,
                     ];
                 }
             } else if ($subject) {
@@ -2288,20 +2409,22 @@ class SurveillanceController extends Controller
                 $entryDateTime = $log->entry_at ?? $log->created_at;
 
                 $allRows[] = [
-                    'order_id'        => 'log-' . $log->id,
-                    'tons'            => '0.000',
-                    'tons_raw'        => 0.0,
-                    'order_folio'     => 'S/O',
-                    'ticket_folio'    => 'S/T',
-                    'exit_date'       => $exitDateTime ? Carbon::parse($exitDateTime)->format('d/m/Y') : Carbon::parse($startDate)->format('d/m/Y'),
-                    'caseta_time'     => $entryDateTime ? Carbon::parse($entryDateTime)->format('h:i a') : 'N/A',
-                    'product'         => 'N/A',
-                    'operator_name'   => $subject->name ?? 'N/A',
-                    'transport_line'  => $subject->transport_line ?? 'N/A',
-                    'client'          => 'N/A',
-                    'consignee'       => 'N/A',
-                    'unit_type'       => $subject->unit_type ?? 'FULL PLATAFORMA',
-                    'plates'          => $subject->tractor_plate ?? 'S/P',
+                    'order_id'          => 'log-' . $log->id,
+                    'tons'              => '0.000',
+                    'tons_raw'          => 0.0,
+                    'order_folio'       => 'S/O',
+                    'ticket_folio'      => $isEntryCancelled ? 'CANCELADA' : 'S/T',
+                    'exit_date'         => $exitDateTime ? Carbon::parse($exitDateTime)->format('d/m/Y') : Carbon::parse($startDate)->format('d/m/Y'),
+                    'caseta_time'       => $entryDateTime ? Carbon::parse($entryDateTime)->format('h:i a') : 'N/A',
+                    'product'           => 'N/A',
+                    'operator_name'     => $subject->name ?? 'N/A',
+                    'transport_line'    => $subject->transport_line ?? 'N/A',
+                    'client'            => 'N/A',
+                    'consignee'         => 'N/A',
+                    'unit_type'         => $subject->unit_type ?? 'FULL PLATAFORMA',
+                    'plates'            => $subject->tractor_plate ?? 'S/P',
+                    'is_entry_cancelled'=> $isEntryCancelled,
+                    'cancel_reason'     => $cancelReason,
                 ];
             }
         }

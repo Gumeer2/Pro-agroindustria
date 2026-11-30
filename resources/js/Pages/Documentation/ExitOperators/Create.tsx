@@ -56,6 +56,10 @@ export interface OperatorItem {
     status?: string;
     clients?: Array<{ id: number; business_name: string }>;
     client_ids?: number[];
+    active_client_id?: number | null;
+    active_client_name?: string | null;
+    active_sales_order_folio?: string | null;
+    active_assignment_id?: number | null;
 }
 
 export interface SalesOrderItem {
@@ -249,14 +253,10 @@ export default function Create({
             (isSelectedOpFull && !clientForm.data.assignment_id && selectedOpOtherActiveAssignments.length === 1)
     );
 
-    // Para el rol Clientes se muestran únicamente las OVs de su cliente; para otros roles (Admin, etc.) se permite asignar cualquier OV
-    const operatorOVs = isClientOnlyUser
-        ? (selectedOp?.clients && selectedOp.clients.length > 0
-            ? sales_orders.filter((so) => selectedOp.clients!.some((c) => c.id === so.client_id))
-            : [])
-        : (selectedOp?.clients && selectedOp.clients.length > 0
-            ? sales_orders.filter((so) => selectedOp.clients!.some((c) => c.id === so.client_id))
-            : sales_orders);
+    // Solo se muestran las Órdenes de Venta que corresponden estrictamente a los clientes asignados al operador
+    const operatorOVs = selectedOp?.clients && selectedOp.clients.length > 0
+        ? sales_orders.filter((so) => selectedOp.clients!.some((c) => Number(c.id) === Number(so.client_id)))
+        : [];
 
     // Mapa con la suma total de TM pendientes por destarar para cada Orden de Venta en este módulo
     // Los operadores ya destarados no se suman aquí porque su tonelaje real ya está descontado del balance de la OV
@@ -478,6 +478,29 @@ export default function Create({
                     });
                     return;
                 }
+
+                // Validar si el operador ya cuenta con una asignación de otro cliente que aún no ha terminado todo el proceso en general
+                if (found.active_client_id && Number(found.active_client_id) !== Number(currentClient.id)) {
+                    const errorMsg = `El operador "${found.name}" ya cuenta con una asignación activa que aún no ha terminado todo el proceso en general. No se le puede asignar a otro cliente hasta que concluya todo su proceso.`;
+                    setScanError(`⛔ ${errorMsg}`);
+                    setShowCameraModal(false);
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Operador con Proceso en Curso",
+                        text: errorMsg,
+                        confirmButtonText: "Entendido",
+                        confirmButtonColor: "#4f46e5",
+                        background: "#ffffff",
+                        color: "#1e1b4b",
+                        backdrop: "rgba(15, 23, 42, 0.45)",
+                    }).then(() => {
+                        setQrInput("");
+                        setTimeout(() => {
+                            qrInputRef.current?.focus();
+                        }, 100);
+                    });
+                    return;
+                }
             }
         }
 
@@ -522,6 +545,30 @@ export default function Create({
         clientForm.clearErrors("sales_order_id");
         clientForm.clearErrors("tm");
         const foundOv = operatorOVs.find((so) => so.id === soId);
+
+        // Validar si el operador ya tiene una asignación con otro cliente que aún no ha terminado todo el proceso en general
+        if (foundOv && selectedOp?.active_client_id && Number(selectedOp.active_client_id) !== Number(foundOv.client_id)) {
+            const isEditingThatSameActiveAsg =
+                clientForm.data.assignment_id &&
+                selectedOp.active_assignment_id &&
+                String(clientForm.data.assignment_id) === String(selectedOp.active_assignment_id);
+
+            if (!isEditingThatSameActiveAsg) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Operador con Proceso en Curso",
+                    text: `El operador "${selectedOp.name}" ya cuenta con una asignación activa que aún no ha terminado todo el proceso en general. No se le puede asignar a otro cliente hasta que concluya todo su proceso.`,
+                    confirmButtonText: "Entendido",
+                    confirmButtonColor: "#4f46e5",
+                    background: "#ffffff",
+                    color: "#1e1b4b",
+                    backdrop: "rgba(15, 23, 42, 0.45)",
+                });
+                clientForm.setData("sales_order_id", "");
+                return;
+            }
+        }
+
         const ovClient = foundOv?.client || null;
         const ovClientBagTypes: string[] = Array.isArray(ovClient?.bag_types) && ovClient.bag_types.length > 0
             ? ovClient.bag_types.map((t: string) => String(t).toUpperCase().trim())
@@ -612,6 +659,28 @@ export default function Create({
             return;
         }
 
+        const targetOv = operatorOVs.find((so) => so.id === clientForm.data.sales_order_id);
+        if (targetOv && op?.active_client_id && Number(op.active_client_id) !== Number(targetOv.client_id)) {
+            const isEditingThatSameActiveAsg =
+                clientForm.data.assignment_id &&
+                op.active_assignment_id &&
+                String(clientForm.data.assignment_id) === String(op.active_assignment_id);
+
+            if (!isEditingThatSameActiveAsg) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Operador con Proceso en Curso",
+                    text: `El operador "${op.name}" ya cuenta con una asignación activa que aún no ha terminado todo el proceso en general. No se le puede asignar a otro cliente hasta que concluya todo su proceso.`,
+                    confirmButtonText: "Entendido",
+                    confirmButtonColor: "#4f46e5",
+                    background: "#ffffff",
+                    color: "#1e1b4b",
+                    backdrop: "rgba(15, 23, 42, 0.45)",
+                });
+                return;
+            }
+        }
+
         const numVal = parseFloat(clientForm.data.tm);
         if (isNaN(numVal) || numVal <= 0) {
             clientForm.setError("tm", "Debe ingresar un tonelaje válido mayor a 0.");
@@ -680,6 +749,21 @@ export default function Create({
                     clientForm.reset();
                     setQrInput("");
                     setIsModalOpen(false);
+                }
+            },
+            onError: (errs) => {
+                const errMsg = errs.operator_id || errs.sales_order_id;
+                if (errMsg) {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Operador con Proceso en Curso",
+                        text: errMsg,
+                        confirmButtonText: "Entendido",
+                        confirmButtonColor: "#4f46e5",
+                        background: "#ffffff",
+                        color: "#1e1b4b",
+                        backdrop: "rgba(15, 23, 42, 0.45)",
+                    });
                 }
             },
         });
@@ -1603,7 +1687,7 @@ export default function Create({
                                                             disabled={!hasBalance}
                                                             className={!hasBalance ? "text-gray-400 bg-gray-100 italic" : "text-gray-900 font-semibold"}
                                                         >
-                                                            {so.folio} — {so.product?.name || "PRODUCTO"} | Saldo: {Number(so.balance).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TM {!hasBalance ? "⛔ (SIN SALDO)" : ""}
+                                                            {so.folio} — {so.client?.business_name ? `${so.client.business_name} | ` : ""}{so.product?.name || "PRODUCTO"} | Saldo: {Number(so.balance).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TM {!hasBalance ? "⛔ (SIN SALDO)" : ""}
                                                         </option>
                                                     );
                                                 })}
@@ -1766,58 +1850,6 @@ export default function Create({
                                             </div>
                                         )}
                                     </div>
-
-                                    {/* Tabla de saldo acumulado (solo consulta) */}
-                                    {selectedOp && operatorOVs.length > 0 && (
-                                        <div className="rounded-xl border border-gray-200 overflow-hidden">
-                                            <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 text-xs font-bold text-gray-700 uppercase">
-                                                Saldo acumulado por Orden de Venta
-                                            </div>
-                                            <div className="overflow-x-auto">
-                                                <table className="min-w-full text-xs">
-                                                    <thead className="bg-gray-50 text-gray-500 uppercase">
-                                                        <tr>
-                                                            <th className="px-3 py-2 text-left">Programado TM</th>
-                                                            <th className="px-3 py-2 text-right">Saldo Disponible</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-y divide-gray-100">
-                                                        {(clientForm.data.sales_order_id
-                                                            ? operatorOVs.filter((so) => so.id === clientForm.data.sales_order_id)
-                                                            : operatorOVs
-                                                        ).map((so) => {
-                                                            const fmt = (v: number | string | undefined) =>
-                                                                Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-                                                            const isSelected = so.id === clientForm.data.sales_order_id;
-                                                            const baseBalance = Number(so.balance || 0);
-                                                            const baseProgrammed = Number(so.programmed_quantity || 0);
-                                                            const inputTm = isSelected ? (parseFloat(clientForm.data.tm) || 0) : 0;
-
-                                                            // El saldo programado se actualiza en tiempo real con el tonelaje que se va ingresando
-                                                            const liveProgrammed = isSelected
-                                                                ? Math.max(0, baseProgrammed - existingTm + inputTm)
-                                                                : baseProgrammed;
-
-                                                            // El saldo disponible se va descontando en tiempo real según el saldo programado
-                                                            const liveAvailable = isSelected
-                                                                ? Math.max(0, baseBalance - liveProgrammed)
-                                                                : (so.available_balance !== undefined ? Number(so.available_balance) : Math.max(0, baseBalance - baseProgrammed));
-
-                                                            return (
-                                                                <tr key={so.id} className={isSelected ? "bg-indigo-50 font-bold" : ""}>
-                                                                    <td className="px-3 py-2 text-left font-bold text-gray-900">{fmt(liveProgrammed)}</td>
-                                                                    <td className={`px-3 py-2 text-right font-bold ${isSelected && isTmExceeded ? "text-red-600" : "text-emerald-700"}`}>
-                                                                        {fmt(liveAvailable)}
-                                                                    </td>
-                                                                </tr>
-                                                            );
-                                                        })}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    )}
 
                                     {/* Alerta de saldo excedido */}
                                     {isTmExceeded && (

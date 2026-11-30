@@ -596,11 +596,11 @@ export default function EntrySale({
                                             />
                                         </div>
                                         <div>
-                                            <InputLabel value="Carta Porte" className="mb-2" />
+                                            <InputLabel value="Presentación" className="mb-2" />
                                             <TextInput
-                                                value={data.bill_of_lading}
+                                                value={(orderDetails?.presentation || "GRANEL").toString().toUpperCase()}
                                                 readOnly
-                                                className="w-full bg-gray-50 text-gray-600"
+                                                className="w-full bg-gray-50 text-gray-600 uppercase font-bold"
                                             />
                                         </div>
                                         <div>
