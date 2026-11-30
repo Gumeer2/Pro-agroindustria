@@ -197,6 +197,18 @@ export default function Create({
     const [selectedOperator, setSelectedOperator] = useState<any>(null);
     const [operatorAssignments, setOperatorAssignments] = useState<any[]>([]);
     const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | number>("");
+
+    // En GRANEL no debe aparecer el tipo de saco en observaciones (solo en ENVASADO)
+    useEffect(() => {
+        if (data.presentation !== "ENVASADO" && /TIPO DE SACO:/i.test(data.observations || "")) {
+            const cleaned = (data.observations || "")
+                .replace(/\bTIPO DE SACO:\s*[^,\r\n;\.]+/gi, "")
+                .replace(/\s{2,}/g, " ")
+                .trim();
+            setData("observations", cleaned);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.presentation, data.observations]);
     const [showQrScanner, setShowQrScanner] = useState(false);
     const [isProcessingQr, setIsProcessingQr] = useState(false);
     const [cartaPorteWarning, setCartaPorteWarning] = useState<string | null>(null);
@@ -758,7 +770,7 @@ export default function Create({
             balance: so.balance ? so.balance.toString() : "0",
             observations: finalObservations,
             presentation: assignment.presentation ? assignment.presentation.toUpperCase() : prev.presentation,
-            sack_type: assignment.sack ? assignment.sack.replace(/[^0-9]/g, "") : (isEnvasado ? prev.sack_type : ""),
+            sack_type: isEnvasado ? (assignment.sack ? assignment.sack.replace(/[^0-9]/g, "") : prev.sack_type) : "",
             programmed_tons: assignment.tm ? String(assignment.tm) : prev.programmed_tons,
             trailer_plate: assignment.trailer_plate || prev.trailer_plate,
         }));

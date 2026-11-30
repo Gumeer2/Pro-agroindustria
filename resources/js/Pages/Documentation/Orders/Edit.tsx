@@ -155,6 +155,18 @@ export default function Edit({
         queryParams: queryParams || {},
     });
 
+    // En GRANEL no debe aparecer el tipo de saco en observaciones (solo en ENVASADO)
+    useEffect(() => {
+        if (data.presentation !== "ENVASADO" && /TIPO DE SACO:/i.test(data.observations || "")) {
+            const cleaned = (data.observations || "")
+                .replace(/\bTIPO DE SACO:\s*[^,\r\n;\.]+/gi, "")
+                .replace(/\s{2,}/g, " ")
+                .trim();
+            setData("observations", cleaned);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.presentation, data.observations]);
+
     const [queryClient, setQueryClient] = useState("");
     const [queryProduct, setQueryProduct] = useState(""); // Not used much if simple select
     const [queryOperator, setQueryOperator] = useState("");
