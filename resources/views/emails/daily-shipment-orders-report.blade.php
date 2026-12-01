@@ -10,6 +10,12 @@
             PRO-AGROINDUSTRIA S.A. DE C.V.
         </h2>
         <p style="margin: 0 0 12px; font-size: 14px;">
+            Prueba de envío automatizado de reporte por vía VECODE.
+        </p>
+        <p style="margin: 0 0 12px; font-size: 14px; font-style: italic; color: #1e3a8a;">
+            Posdata: "No solo Damariz puede".
+        </p>
+        <p style="margin: 0 0 12px; font-size: 14px;">
             Se adjuntan los reportes diarios de <strong>Órdenes de Embarque</strong> correspondientes al día operativo
             <strong>{{ $reportDateFormatted }}</strong>:
         </p>
