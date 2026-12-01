@@ -988,8 +988,8 @@ class DocumentationController extends Controller
         if ($statusFilter === 'cancelled') {
             $query->where('status', 'cancelled');
         } else {
-            // Active: created, loading, closed, completed
-            $query->whereIn('status', ['created', 'loading', 'closed', 'completed']);
+            // Active: created, authorized, loading, closed, completed
+            $query->whereIn('status', ['created', 'authorized', 'loading', 'closed', 'completed']);
         }
 
         $orders = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
@@ -1036,7 +1036,7 @@ class DocumentationController extends Controller
      */
     public function formatOrderForPrint(ShipmentOrder $order): array
     {
-        $order->loadMissing(['client', 'sales_order.client', 'product', 'vessel', 'transporter', 'driver', 'vehicle', 'origin', 'scale_operator', 'shipment_destination', 'items.product', 'lot']);
+        $order->loadMissing(['client', 'sales_order.client', 'sales_order.product', 'product', 'vessel', 'transporter', 'driver', 'vehicle', 'origin', 'scale_operator', 'shipment_destination', 'items.product', 'lot']);
 
         // Fallback for scale_name if scale_operator exists
         if (empty($order->scale_name) && $order->scale_operator) {
@@ -1078,17 +1078,26 @@ class DocumentationController extends Controller
         if (is_object($order->product) && $order->product instanceof \App\Models\Product) {
             $productCode = $order->product->code;
             $productText = $order->product->name;
-        } elseif ($productText) {
-            $cleanProductText = trim(preg_replace('/-\s*\d+\s*KG/i', '', $productText));
-            $p = \App\Models\Product::where('name', $productText)
-                ->orWhere('name', $cleanProductText)
-                ->first();
-            
-            if ($p) {
-                $productCode = $p->code;
-                $productText = $p->name;
-            } else {
-                $productText = $cleanProductText;
+        } else {
+            if (!$productText) {
+                $fallbackProduct = $order->items->first()?->product ?? $order->sales_order?->product;
+                if ($fallbackProduct instanceof \App\Models\Product) {
+                    $productCode = $fallbackProduct->code;
+                    $productText = $fallbackProduct->name;
+                }
+            }
+            if ($productText && $productCode === 'N/A') {
+                $cleanProductText = trim(preg_replace('/-\s*\d+\s*KG/i', '', $productText));
+                $p = \App\Models\Product::where('name', $productText)
+                    ->orWhere('name', $cleanProductText)
+                    ->first();
+
+                if ($p) {
+                    $productCode = $p->code;
+                    $productText = $p->name;
+                } else {
+                    $productText = $cleanProductText;
+                }
             }
         }
 

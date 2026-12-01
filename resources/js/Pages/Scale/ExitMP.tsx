@@ -368,7 +368,7 @@ export default function ExitMP({
                 });
 
                 if (result.isDenied) {
-                    handleWeightAdjustment();
+                    handleWeightAdjustment(weight);
                     return;
                 }
 
@@ -381,7 +381,7 @@ export default function ExitMP({
         setCapturedWeight(weight);
     };
 
-    const handleWeightAdjustment = async () => {
+    const handleWeightAdjustment = async (overrideWeight?: number | React.MouseEvent) => {
         if (!order?.id) {
             Swal.fire({
                 icon: 'warning',
@@ -391,7 +391,7 @@ export default function ExitMP({
             return;
         }
 
-        const effectiveWeight = capturedWeight !== null ? capturedWeight : weight;
+        const effectiveWeight = typeof overrideWeight === 'number' ? overrideWeight : (capturedWeight !== null ? capturedWeight : weight);
         const entryW = parseFloat(order?.entry_weight) || 0;
         const currentNet = effectiveWeight > 0 ? Math.abs(effectiveWeight - entryW) : 0;
 
@@ -433,7 +433,7 @@ export default function ExitMP({
                     <label style="display: block; font-weight: bold; font-size: 0.82rem; margin-bottom: 0.3rem; color: #374151;">
                         Observación para Incidencias / Supervisor de APT (Obligatorio):
                     </label>
-                    <textarea id="swal_adjustment_reason" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;" placeholder="Ej. Unidad con sobrepeso de 340 kg detectado en báscula salida. Se requiere retirar sacos de la estiba.">${diffText ? `${diffText}. Se solicita ajuste de peso en almacén.` : ''}</textarea>
+                    <textarea id="swal_adjustment_reason" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;" placeholder="Ej. Unidad con sobrepeso de 340 kg detectado en báscula salida. Se requiere retirar sacos de la estiba."></textarea>
                 </div>
             `,
             icon: 'warning',
@@ -474,18 +474,13 @@ export default function ExitMP({
 
             await Swal.fire({
                 icon: 'success',
-                title: '¡Unidad Regresada a APT!',
-                html: `La orden <b>${order.oe_folio || order.folio}</b> fue regresada a Supervisión de APT para su ajuste de peso.<br/><br/>Se ha registrado la observación en el módulo de <b>Incidencias</b>.<br/>El destare en báscula permanecerá bloqueado hasta que el supervisor lo autorice nuevamente.`,
+                title: '¡Enviado Correctamente a APT!',
+                html: `La orden <b>${order.oe_folio || order.folio}</b> se envió correctamente y queda en espera de corrección o validación por parte de APT.<br/><br/>Se ha registrado la observación en el módulo de <b>Incidencias</b>.<br/>El destare en báscula permanecerá bloqueado hasta que el supervisor lo autorice nuevamente.`,
                 confirmButtonColor: '#16a34a',
                 confirmButtonText: 'Aceptar',
             });
 
-            const targetId = order.oe_folio || order.folio || order.shipment_order_id || order.id;
-            const aptUrl = route('apt.shipment-process', {
-                from: 'production',
-                openAdjustment: targetId
-            });
-            window.location.href = aptUrl;
+            window.location.href = route('scale.index');
         } catch (error: any) {
             console.error("Error al regresar orden para ajuste:", error);
             const msg = error.response?.data?.message || 'Ocurrió un error al regresar la unidad a APT.';
@@ -838,7 +833,7 @@ export default function ExitMP({
                                     Peso Bruto (Salida)
                                 </h2>
                                 <div className="text-6xl font-mono font-bold text-[#39ff33] tracking-tighter">
-                                    {capturedWeight !== null ? capturedWeight.toFixed(2) : (weight > 0 ? weight : "0.00")}{" "}
+                                    {weight > 0 ? weight : "0.00"}{" "}
                                     <span className="text-2xl text-gray-500">
                                         kg
                                     </span>

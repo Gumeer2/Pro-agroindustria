@@ -115,4 +115,6 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    'shipment_report_recipients' => env('SHIPMENT_REPORT_RECIPIENTS', ''),
+
 ];

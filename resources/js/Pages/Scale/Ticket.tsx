@@ -38,6 +38,7 @@ interface TicketData {
     weighmaster: string;
     documenter: string;
     is_vessel: boolean;
+    status?: string;
 }
 
 interface TicketProps {
@@ -250,7 +251,7 @@ const TicketCopy: React.FC<{
                             </div>
                         ) : (
                             <div className={`flex-1 flex items-center justify-center opacity-20 rotate-[-15deg] font-bold border-2 border-dashed border-gray-300 ${isVessel ? "m-1 text-[14px]" : "m-4 text-[22px]"}`}>
-                                PENDIENTE
+                                {ticket.status === "cancelled" ? "CANCELADO" : "PENDIENTE"}
                             </div>
                         )}
                         

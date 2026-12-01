@@ -53,6 +53,21 @@ export default function Index({
             badgeText: `${in_plant_count} en Planta`,
             badgeColor: in_plant_count > 0 ? "bg-rose-100 text-rose-800 border-rose-200" : "bg-slate-100 text-slate-700 border-slate-200",
         },
+        {
+            title: "Operadores Vetados",
+            subtitle: "Seguridad y Restricciones",
+            description:
+                "Consulta y registro de operadores vetados, historial de incidencias y control de restricciones de acceso a planta.",
+            icon: ShieldAlert,
+            href: route("surveillance.veto"),
+            gradient: "from-amber-600 to-orange-600",
+            bgLight: "bg-amber-50/70 hover:bg-amber-50",
+            borderColor: "border-amber-100 hover:border-amber-400",
+            shadowColor: "hover:shadow-amber-500/10",
+            iconBg: "bg-amber-600 text-white shadow-lg shadow-amber-200",
+            badgeText: `${vetoed_count} Vetado${vetoed_count === 1 ? "" : "s"}`,
+            badgeColor: vetoed_count > 0 ? "bg-red-100 text-red-800 border-red-200" : "bg-slate-100 text-slate-700 border-slate-200",
+        },
     ];
 
     return (
@@ -62,22 +77,8 @@ export default function Index({
             <div className="py-10">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
 
-                    {/* Header Banner */}
-                    <div className="text-center space-y-3">
-                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-black uppercase tracking-widest">
-                            <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                            Módulo de Seguridad y Operaciones
-                        </div>
-                        <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tight">
-                            Vigilancia y Control de Acceso
-                        </h1>
-                        <p className="text-slate-500 text-base max-w-2xl mx-auto font-medium">
-                            Selecciona el submódulo de trabajo para gestionar las entradas o las salidas de operadores en planta.
-                        </p>
-                    </div>
-
-                    {/* 2 Main Cards Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {/* Main Cards Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                         {modules.map((item, idx) => (
                             <Link
                                 key={idx}
@@ -127,25 +128,6 @@ export default function Index({
                                 </div>
                             </Link>
                         ))}
-                    </div>
-
-                    {/* Secondary Option: Operadores Vetados */}
-                    <div className="pt-4 flex justify-center">
-                        <Link
-                            href={route("surveillance.veto")}
-                            className="inline-flex items-center gap-3 px-6 py-3.5 rounded-2xl bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 text-slate-700 hover:text-red-700 font-bold text-xs uppercase tracking-wider transition-all shadow-sm group"
-                        >
-                            <div className="p-1.5 rounded-lg bg-red-100 text-red-600 group-hover:bg-red-600 group-hover:text-white transition-colors">
-                                <ShieldAlert className="w-4 h-4" />
-                            </div>
-                            <span>Consulta y Registro de Operadores Vetados</span>
-                            {vetoed_count > 0 && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-red-100 text-red-700 border border-red-200">
-                                    {vetoed_count}
-                                </span>
-                            )}
-                            <ArrowRight className="w-3.5 h-3.5 ml-1 text-slate-400 group-hover:text-red-600 group-hover:translate-x-1 transition-all" />
-                        </Link>
                     </div>
 
                 </div>

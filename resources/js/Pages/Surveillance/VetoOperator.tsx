@@ -435,31 +435,16 @@ export default function VetoOperator({
             <Head title="Vigilancia - Veto e Historial de Operadores" />
 
             <div className="py-6 w-full max-w-[1600px] mx-auto px-3 sm:px-6 space-y-6">
-                {/* Submodules Navigation Bar */}
+                {/* Back Navigation Bar */}
                 <div className="bg-white rounded-3xl p-3 shadow-md border border-slate-100 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center space-x-2">
                         <Link
-                            href={route("surveillance.access.index")}
-                            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm uppercase tracking-wide bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-all border border-slate-200"
+                            href={route("surveillance.index")}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-500 hover:text-indigo-600 hover:bg-indigo-50/50 transition-colors"
                         >
-                            <Scan className="w-5 h-5 text-indigo-500" />
-                            <span>Control de Accesos</span>
+                            <ArrowLeft className="w-4 h-4" />
+                            <span>Menú Principal</span>
                         </Link>
-
-                        <Link
-                            href={route("surveillance.exits.index")}
-                            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm uppercase tracking-wide bg-slate-50 text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-all border border-slate-200"
-                        >
-                            <LogOut className="w-5 h-5 text-rose-500" />
-                            <span>Salidas de Operadores</span>
-                        </Link>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                        <span className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-sm uppercase tracking-wide bg-red-600 text-white shadow-md shadow-red-200">
-                            <ShieldAlert className="w-5 h-5" />
-                            <span>Operadores Vetados</span>
-                        </span>
                     </div>
                 </div>
 

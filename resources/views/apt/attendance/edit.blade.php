@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 
 <head>
@@ -724,7 +724,7 @@
                 </div>
                 <nav class="app-nav">
                     <a href="{{ route('dashboard') }}" class="app-nav-link" title="Inicio">
-                        <svg class="nav-icon text-indigo-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                             stroke-linecap="round" stroke-linejoin="round">
                             <rect width="7" height="9" x="3" y="3" rx="1" />
@@ -736,7 +736,7 @@
                     </a>
                     @can('view commercialization')
                         <a href="{{ route('sales.index') }}" class="app-nav-link" title="Comercialización">
-                            <svg class="nav-icon text-blue-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
@@ -751,7 +751,7 @@
                     @endcan
                     @if($authUser?->hasRole('Admin') || $authUser?->can('view traffic'))
                         <a href="{{ route('traffic.index') }}" class="app-nav-link" title="Tráfico">
-                            <svg class="nav-icon text-orange-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
@@ -765,7 +765,7 @@
                     @endif
                     @can('view surveillance')
                         <a href="{{ route('surveillance.index') }}" class="app-nav-link" title="Vigilancia">
-                            <svg class="nav-icon text-red-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="11" cy="11" r="8" />
@@ -776,7 +776,7 @@
                     @endcan
                     @can('view documentation')
                         <a href="{{ route('documentation.index') }}" class="app-nav-link" title="Documentación">
-                            <svg class="nav-icon text-amber-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
@@ -790,7 +790,7 @@
                     @endcan
                     @can('view scale')
                         <a href="{{ route('scale.index') }}" class="app-nav-link" title="Báscula">
-                            <svg class="nav-icon text-teal-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
@@ -804,7 +804,7 @@
                     @endcan
                     @can('view dock')
                         <a href="{{ route('dock.index') }}" class="app-nav-link" title="Muelle">
-                            <svg class="nav-icon text-cyan-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <path
@@ -820,7 +820,7 @@
                     @can('view apt')
                         <a href="{{ route('apt.index') }}" class="app-nav-link active" title="APT">
                             <div class="active-indicator"></div>
-                            <svg class="nav-icon text-purple-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <path
@@ -849,7 +849,7 @@
                     @endif
                     @if($authUser?->hasRole('Admin'))
                         <a href="{{ route('admin.users.index') }}" class="app-nav-link" title="Administración">
-                            <svg class="nav-icon text-green-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

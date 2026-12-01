@@ -495,35 +495,6 @@ export default function Access({
                                 <ArrowLeft className="w-4 h-4" />
                                 <span>Menú Principal</span>
                             </Link>
-
-                            <Link
-                                href={route("surveillance.access.index")}
-                                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-sm uppercase tracking-wide bg-indigo-600 text-white shadow-md shadow-indigo-100 transition-all"
-                            >
-                                <Scan className="w-5 h-5" />
-                                <span>Control de Accesos</span>
-                            </Link>
-                        </div>
-
-                        <Link
-                            href={route("surveillance.veto")}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs uppercase tracking-wide text-red-600 hover:bg-red-50 transition-colors"
-                        >
-                            <ShieldAlert className="w-4 h-4" />
-                            <span>Operadores Vetados</span>
-                        </Link>
-                    </div>
-
-                    {/* Header Section */}
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h2 className="text-3xl font-black text-indigo-900 uppercase tracking-tight flex items-center">
-                                <Scan className="w-8 h-8 mr-3 text-indigo-600" />
-                                Control de Accesos
-                            </h2>
-                            <p className="text-gray-500 text-sm font-medium ml-11">
-                                Escaneo de gafete/QR, lista de espera y autorización de entrada a planta
-                            </p>
                         </div>
                     </div>
 

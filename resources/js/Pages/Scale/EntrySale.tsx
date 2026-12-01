@@ -291,6 +291,26 @@ export default function EntrySale({
             return;
         }
 
+        if (isFull) {
+            if (!data.full_part) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Parte de Unidad Requerida",
+                    text: "Para unidades FULL debe seleccionar si corresponde a Primera o Segunda Parte.",
+                });
+                return;
+            }
+            if (!data.companion_shipment_order_id) {
+                const otherPart = data.full_part === "primera" ? "Segunda" : "Primera";
+                Swal.fire({
+                    icon: "warning",
+                    title: "OE Complementaria Requerida",
+                    text: `Para unidades FULL debe seleccionar la OE de ${otherPart} Parte.`,
+                });
+                return;
+            }
+        }
+
         post(route("scale.entry.store"), {
             onSuccess: () => {
                 reset();
@@ -550,7 +570,8 @@ export default function EntrySale({
                                     processing ||
                                     !data.shipment_order_id ||
                                     !capturedWeight ||
-                                    capturedWeight <= 0
+                                    capturedWeight <= 0 ||
+                                    (isFull && (!data.full_part || !data.companion_shipment_order_id))
                                 }
                                 className="w-full h-14 text-lg bg-green-600 hover:bg-green-700 shadow-xl transform transition hover:scale-[1.01] flex justify-center items-center rounded-xl"
                             >
@@ -655,17 +676,14 @@ export default function EntrySale({
                                                 <h4 className="text-xs font-black text-indigo-600 uppercase tracking-widest mb-4 flex items-center">
                                                     <LinkIcon className="w-4 h-4 mr-2" />
                                                     Configuración de Unidad Full
-                                                    {lockedFull && (
-                                                        <span className="ml-auto text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
-                                                            Vínculo Detectado Automáticamente
-                                                        </span>
-                                                    )}
                                                 </h4>
                                                 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                                     {/* Part Selector */}
                                                     <div className="space-y-2">
-                                                        <span className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Parte de la Unidad</span>
+                                                        <span className="block text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                                            Parte de la Unidad <span className="text-red-500">*</span>
+                                                        </span>
                                                         <div className="flex gap-4">
                                                             {['primera', 'segunda'].map((part) => (
                                                                 <label key={part} className={`flex-1 flex items-center justify-center p-3 rounded-xl border-2 transition-all cursor-pointer ${data.full_part === part ? 'border-indigo-600 bg-indigo-100 text-indigo-900 font-bold' : 'border-gray-200 bg-white text-gray-400 hover:border-indigo-200'} ${lockedFull ? 'opacity-50 cursor-not-allowed' : ''}`}>
@@ -686,7 +704,9 @@ export default function EntrySale({
 
                                                     {/* Companion OE Selector */}
                                                     <div className="space-y-2">
-                                                        <span className="block text-xs font-bold text-gray-500 uppercase tracking-wider">OE de {data.full_part === 'primera' ? 'Segunda' : 'Primera'} Parte (Doble Remolque)</span>
+                                                        <span className="block text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                                            OE de {data.full_part === 'primera' ? 'Segunda' : 'Primera'} Parte (Doble Remolque) <span className="text-red-500">*</span>
+                                                        </span>
                                                         <select
                                                             value={data.companion_shipment_order_id || ""}
                                                             onChange={(e) => !lockedFull && setData("companion_shipment_order_id", e.target.value)}
@@ -709,6 +729,11 @@ export default function EntrySale({
                                                         <p className="text-[10px] text-gray-400 italic">Filtrado por nombre de operador</p>
                                                     </div>
                                                 </div>
+                                                {!lockedFull && (!data.full_part || !data.companion_shipment_order_id) && (
+                                                    <p className="mt-3 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                                        Obligatorio para unidad FULL: seleccione si esta orden es Primera o Segunda Parte y la OE complementaria.
+                                                    </p>
+                                                )}
                                             </div>
                                         )}
                                     </div>

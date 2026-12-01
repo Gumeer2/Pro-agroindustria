@@ -752,7 +752,7 @@ class WeightTicketController extends Controller
 
                         // Revert Shipment Order status if linked
                         if ($order->shipment_order_id) {
-                            $order->shipment_order?->update(['status' => 'authorized']);
+                            $order->shipment_order?->update(['status' => 'created']);
                         }
 
                         // Revert linked assignment if exists
@@ -1728,6 +1728,20 @@ class WeightTicketController extends Controller
                         'error' => "OPERACIÓN BLOQUEADA: La orden de embarque '{$shipmentOrder->folio}' no puede tararse porque aún no ha sido escaneada ni asignada a un operador en Vigilancia."
                     ]);
                 }
+
+                $unitTypeUpper = strtoupper((string) ($shipmentOrder->unit_type ?? ($request->input('unit_type') ?? '')));
+                if (str_contains($unitTypeUpper, 'FULL')) {
+                    if (empty($validated['full_part'])) {
+                        return back()->withErrors([
+                            'full_part' => 'Para unidades FULL debe seleccionar si corresponde a Primera o Segunda Parte.'
+                        ]);
+                    }
+                    if (empty($validated['companion_shipment_order_id'])) {
+                        return back()->withErrors([
+                            'companion_shipment_order_id' => 'Para unidades FULL debe seleccionar la OE de la otra parte (Primera/Segunda Parte).'
+                        ]);
+                    }
+                }
             }
         }
 
@@ -2598,6 +2612,7 @@ class WeightTicketController extends Controller
                 ? ($order->shipment_order->creator->name ?? 'DOCUMENTACIÓN')
                 : ($order->vessel_operator->creator->name ?? 'DOCUMENTACIÓN')),
             'is_vessel' => !$isSale,
+            'status' => $ticket->weighing_status,
         ];
 
         return Inertia::render('Scale/Ticket', [

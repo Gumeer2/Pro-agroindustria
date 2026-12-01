@@ -572,14 +572,14 @@ export default function Index({
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <span
-                                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${order.status === "active" || order.status === "created"
+                                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${order.status === "active" || order.status === "created" || order.status === "authorized"
                                                         ? "bg-green-100 text-green-800"
                                                         : order.status === "cancelled"
                                                             ? "bg-red-100 text-red-800"
                                                             : "bg-gray-100 text-gray-800"
                                                         }`}
                                                 >
-                                                    {order.status === "active" || order.status === "created"
+                                                    {order.status === "active" || order.status === "created" || order.status === "authorized"
                                                         ? "ABIERTA"
                                                         : order.status === "cancelled"
                                                             ? "CANCELADA"

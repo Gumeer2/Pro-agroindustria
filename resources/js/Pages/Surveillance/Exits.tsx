@@ -521,28 +521,10 @@ export default function Exits({
                                 <span>Menú Principal</span>
                             </Link>
                         </div>
-
-                        <Link
-                            href={route("surveillance.veto")}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs uppercase tracking-wide text-red-600 hover:bg-red-50 transition-colors"
-                        >
-                            <ShieldAlert className="w-4 h-4" />
-                            <span>Operadores Vetados</span>
-                        </Link>
                     </div>
 
                     {/* Header with Metrics */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div>
-                            <h2 className="text-3xl font-black text-indigo-900 uppercase tracking-tight flex items-center">
-                                <LogOut className="w-8 h-8 mr-3 text-red-500" />
-                                Salidas y Control de Operadores en Planta
-                            </h2>
-                            <p className="text-gray-500 text-sm font-medium ml-11">
-                                Registro de salida, vinculación de órdenes de embarque activas y cierre de viajes
-                            </p>
-                        </div>
-
+                    <div className="flex flex-col md:flex-row md:items-center justify-end gap-4">
                         {/* Quick Stats Badges (Interactive Status Filter) */}
                         <div className="flex items-center gap-3">
                             <button
@@ -873,19 +855,6 @@ export default function Exits({
                                                                                     ? "Destarada"
                                                                                     : "Pendiente"}
                                                                             </span>
-                                                                            {orders.length > 1 && isCompleted && !isPendingLog && (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={(e) => {
-                                                                                        e.stopPropagation();
-                                                                                        openExitModal([{ log, order }]);
-                                                                                    }}
-                                                                                    className="text-[9px] font-black text-rose-700 hover:text-white hover:bg-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded transition-all shadow-2xs"
-                                                                                    title={`Dar salida individual solo a esta orden (${order.folio})`}
-                                                                                >
-                                                                                    Salida Orden
-                                                                                </button>
-                                                                            )}
                                                                         </div>
                                                                     </div>
                                                                 );

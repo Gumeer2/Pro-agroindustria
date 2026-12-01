@@ -28,6 +28,11 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
         return name === 'calidad' || name === 'quality';
     }) && !roles.some((r: any) => (typeof r === 'string' ? r : r.name || '').toLowerCase() === 'admin');
 
+    const isBasculaRole = roles.some((r: any) => {
+        const name = (typeof r === 'string' ? r : r.name || '').toLowerCase();
+        return name === 'bascula' || name === 'báscula';
+    }) && !roles.some((r: any) => (typeof r === 'string' ? r : r.name || '').toLowerCase() === 'admin');
+
     const allLinks = [
         { name: 'Inicio', href: route('dashboard'), icon: LayoutDashboard, show: !isClientRole && !isEstibadorRole && !isQualityRole, module: 'dashboard', color: 'text-indigo-400' },
         { name: 'Comercialización', href: route('sales.index'), icon: ClipboardList, permission: 'view commercialization', module: 'sales', color: 'text-blue-400' },
@@ -37,8 +42,8 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
         { name: 'Báscula', href: route('scale.index'), icon: Scale, permission: 'view scale', module: 'scale', color: 'text-teal-400' },
         { name: 'Muelle', href: route('dock.index'), icon: Ship, permission: 'view dock', module: 'dock', color: 'text-cyan-400' },
         { name: 'APT', href: route('apt.index'), icon: Box, permission: 'view apt', module: 'apt', color: 'text-purple-400' },
-        { name: 'Producción', href: route('production.index'), icon: Factory, show: !isClientRole && !isEstibadorRole, module: 'production', color: 'text-amber-400' },
-        { name: 'Calidad', href: route('quality.index'), icon: ShieldCheck, show: !isClientRole && !isEstibadorRole, module: 'quality', color: 'text-teal-400' },
+        { name: 'Producción', href: route('production.index'), icon: Factory, show: !isClientRole && !isEstibadorRole && !isBasculaRole, module: 'production', color: 'text-amber-400' },
+        { name: 'Calidad', href: route('quality.index'), icon: ShieldCheck, show: !isClientRole && !isEstibadorRole && !isBasculaRole, module: 'quality', color: 'text-teal-400' },
         { name: 'Clientes', href: route('clients.index'), icon: Building2, permission: ['view commercialization', 'view documentation'], role: ['Admin', 'Clientes'], module: 'clients', color: 'text-rose-400' },
         { name: 'Estibadores', href: route('apt.estibadores'), icon: Layers, permission: ['view apt', 'manage shipments', 'view estibadores'], role: ['Admin', 'admin', 'Estibadores', 'estibadores', 'Estibador', 'estibador', 'Almacen', 'almacen', 'Jefe de Almacen'], module: 'estibadores', color: 'text-emerald-400' },
         { name: 'Administración', href: route('admin.users.index'), icon: Users, role: 'Admin', module: 'admin', color: 'text-green-400' },
@@ -74,6 +79,23 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
                 href: route('quality.index'),
                 icon: ShieldCheck,
                 module: 'quality',
+                color: 'text-teal-400',
+            },
+        ];
+    } else if (isBasculaRole) {
+        visibleLinks = [
+            {
+                name: 'Inicio',
+                href: route('dashboard'),
+                icon: LayoutDashboard,
+                module: 'dashboard',
+                color: 'text-indigo-400',
+            },
+            {
+                name: 'Báscula',
+                href: route('scale.index'),
+                icon: Scale,
+                module: 'scale',
                 color: 'text-teal-400',
             },
         ];
@@ -124,7 +146,7 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
                                 : link.module === 'quality'
                                     ? url.includes('/quality')
                                     : link.module === 'production'
-                                        ? url.includes('/production')
+                                        ? (url.includes('/production') && !url.includes('/apt'))
                                         : link.module === 'estibadores'
                                             ? url.includes('estibadores')
                                             : link.module === 'apt'

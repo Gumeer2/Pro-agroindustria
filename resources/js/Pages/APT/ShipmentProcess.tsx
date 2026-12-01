@@ -579,46 +579,90 @@ export default function ShipmentProcess({
         const rowsHtml = reportRows.length
             ? reportRows
                   .map(
-                      (inc: any) => `<tr>
-                        <td>${esc(inc.order_folio || "N/A")}</td>
+                      (inc: any, idx: number) => `<tr class="${idx % 2 === 1 ? "alt" : ""}">
+                        <td class="folio">${esc(inc.order_folio || "N/A")}</td>
                         <td>${esc(inc.warehouse || "N/A")}</td>
                         <td>${esc(inc.unlocked_by_name || "N/A")}</td>
-                        <td>${esc(inc.unlocked_at_formatted || "N/A")}</td>
-                        <td style="text-align:center">${esc(inc.unlock_count || 1)}</td>
+                        <td class="nowrap">${esc(inc.unlocked_at_formatted || "N/A")}</td>
+                        <td class="center"><span class="badge">${esc(inc.unlock_count || 1)}</span></td>
                         <td>${esc(inc.assistant_name || "No asignado")}</td>
-                        <td>${esc(inc.reason || "")}</td>
+                        <td>${esc(inc.reason || "-")}</td>
                     </tr>`
                   )
                   .join("")
-            : `<tr><td colspan="7" style="text-align:center;padding:20px">No hay incidencias con los filtros seleccionados.</td></tr>`;
+            : `<tr><td colspan="7" class="empty">No hay incidencias registradas con los filtros seleccionados.</td></tr>`;
+
+        const generatedAt = new Date().toLocaleString("es-MX");
 
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8" />
             <title>Reporte de Incidencias de Muestreo</title>
             <style>
-                @page { size: landscape; margin: 10mm; }
-                body { font-family: Arial, sans-serif; color: #000; font-size: 11px; }
-                h1 { font-size: 16px; margin: 0 0 4px; }
-                p { margin: 0 0 10px; font-size: 11px; }
-                table { width: 100%; border-collapse: collapse; }
-                th, td { border: 1px solid #000; padding: 5px 6px; text-align: left; vertical-align: top; }
-                th { background: #e5e5e5; text-transform: uppercase; font-size: 10px; }
+                @page { size: landscape; margin: 12mm; }
+                * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 11px; margin: 0; padding: 0; }
+                .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 12px; }
+                .brand { font-size: 10px; font-weight: 700; color: #4f46e5; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px; }
+                h1 { font-size: 18px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.01em; }
+                .meta-right { text-align: right; font-size: 10px; color: #475569; }
+                .summary { display: flex; gap: 10px; margin-bottom: 12px; }
+                .pill { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font-size: 10px; color: #334155; }
+                .pill strong { color: #0f172a; font-weight: 700; }
+                table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+                th { background: #1e3a8a; color: #ffffff; text-transform: uppercase; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; padding: 8px 8px; text-align: left; border: 1px solid #1e3a8a; }
+                th.center, td.center { text-align: center; }
+                td { border: 1px solid #e2e8f0; padding: 7px 8px; vertical-align: top; line-height: 1.35; }
+                tr.alt td { background: #f8fafc; }
+                td.folio { font-weight: 700; color: #1e3a8a; white-space: nowrap; }
+                td.nowrap { white-space: nowrap; color: #475569; }
+                .badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 999px; padding: 1px 7px; font-weight: 700; font-size: 10px; }
+                td.empty { text-align: center; padding: 28px; color: #64748b; font-style: italic; background: #f8fafc; }
             </style></head><body>
-            <h1>Reporte de Incidencias de Muestreo</h1>
-            <p>${esc(reportRows.length)} registro(s) &bull; Del ${esc(reportStart)} al ${esc(reportEnd)} &bull; Almacén: ${esc(reportWarehouse || "Todos")}</p>
+            <div class="header">
+                <div>
+                    <div class="brand">Pro-Agroindustria • Gestión de Embarques (APT)</div>
+                    <h1>Reporte de Incidencias de Muestreo</h1>
+                </div>
+                <div class="meta-right">Generado: ${esc(generatedAt)}</div>
+            </div>
+            <div class="summary">
+                <div class="pill"><strong>Periodo:</strong> ${esc(reportStart)} al ${esc(reportEnd)}</div>
+                <div class="pill"><strong>Almacén:</strong> ${esc(reportWarehouse || "Todos")}</div>
+                <div class="pill"><strong>Total de registros:</strong> ${esc(reportRows.length)}</div>
+            </div>
             <table><thead><tr>
-                <th>Folio Orden</th><th>Almacén</th><th>Quién Desbloqueó</th><th>Fecha y Hora</th><th>Veces</th><th>Auxiliar de Muestras</th><th>Motivo / Detalle</th>
+                <th>Folio Orden</th><th>Almacén</th><th>Quién Desbloqueó</th><th>Fecha y Hora</th><th class="center">Veces</th><th>Auxiliar de Muestras</th><th>Motivo / Detalle</th>
             </tr></thead><tbody>${rowsHtml}</tbody></table>
             </body></html>`;
 
-        const w = window.open("", "_blank", "width=1100,height=800");
-        if (!w) return;
-        w.document.open();
-        w.document.write(html);
-        w.document.close();
-        w.focus();
+        const iframe = document.createElement("iframe");
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.style.border = "0";
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow?.document;
+        if (!doc) {
+            document.body.removeChild(iframe);
+            return;
+        }
+        doc.open();
+        doc.write(html);
+        doc.close();
+
+        const cleanup = () => {
+            if (iframe.parentNode) {
+                iframe.parentNode.removeChild(iframe);
+            }
+        };
+
         setTimeout(() => {
-            w.print();
-        }, 400);
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+            setTimeout(cleanup, 1000);
+        }, 250);
     };
 
     useEffect(() => {
@@ -2206,26 +2250,11 @@ export default function ShipmentProcess({
                             {!isEstibadorUser && (
                                 <Link
                                     href={route("apt.production")}
-                                    className="inline-flex items-center text-gray-500 hover:text-indigo-600 transition-colors bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-sm text-sm font-semibold mb-4"
+                                    className="inline-flex items-center text-gray-500 hover:text-indigo-600 transition-colors bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-sm text-sm font-semibold"
                                 >
                                     <ArrowLeft className="w-4 h-4 mr-1.5 text-gray-500" />
                                     Volver a Gestión de almacenes
                                 </Link>
-                            )}
-                            {!isEstibadorUser && (
-                                <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-sm bg-blue-50 text-blue-600">
-                                        <Truck className="w-6 h-6" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-gray-900">
-                                            {pageTitle}
-                                        </h2>
-                                        <p className="text-sm text-gray-500">
-                                            {pageSubtitle}
-                                        </p>
-                                    </div>
-                                </div>
                             )}
                         </div>
 
@@ -2798,7 +2827,13 @@ export default function ShipmentProcess({
                                             </span>
                                             <span>•</span>
                                             <span>
-                                                <strong className="text-gray-900">Producto:</strong> {scannedOrder.product || "N/A"}
+                                                <strong className="text-gray-900">Producto:</strong>{" "}
+                                                {scannedOrder.product_text ||
+                                                    (typeof scannedOrder.product === "object"
+                                                        ? scannedOrder.product?.name
+                                                        : scannedOrder.product) ||
+                                                    scannedOrder.items?.[0]?.product?.name ||
+                                                    "N/A"}
                                             </span>
                                             <span>•</span>
                                             <span>
@@ -2846,7 +2881,23 @@ export default function ShipmentProcess({
                                                     >
                                                         <option value="">Seleccione un lote...</option>
                                                         {lots
-                                                            .filter(lot => normalizeWarehouseNumber(lot.warehouse) === selectedWarehouseId)
+                                                            .filter((lot) => {
+                                                                const scannedProd = String(
+                                                                    scannedOrder?.product_text ||
+                                                                        (typeof scannedOrder?.product === "object"
+                                                                            ? scannedOrder?.product?.name
+                                                                            : scannedOrder?.product) ||
+                                                                        scannedOrder?.items?.[0]?.product?.name ||
+                                                                        ""
+                                                                ).toUpperCase();
+                                                                const isDap = /\bDAP\b/.test(scannedProd);
+                                                                const folioNorm = String(lot.folio || "").trim().toUpperCase();
+                                                                const isNaLot = folioNorm === "N/A" || folioNorm === "NA";
+                                                                if (isDap) {
+                                                                    return isNaLot;
+                                                                }
+                                                                return !isNaLot && normalizeWarehouseNumber(lot.warehouse) === selectedWarehouseId;
+                                                            })
                                                             .map((lot) => (
                                                             <option key={lot.id} value={lot.id}>
                                                                 {lot.folio} {lot.cubicle ? `(Cubículo ${lot.cubicle})` : ""}
