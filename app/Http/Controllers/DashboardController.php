@@ -156,6 +156,28 @@ class DashboardController extends Controller
             return redirect()->route('quality.index');
         }
 
+        if ($request->user() && !$request->user()->hasRole('Admin') && !$request->user()->hasRole('Bascula') && !$request->user()->hasRole('Báscula') && !$request->user()->hasRole('Documentador')) {
+            $u = $request->user();
+            if ($u->hasRole('Vigilancia Caseta') && !$u->hasRole('Vigilancia Supervisor')) {
+                return redirect()->route('surveillance.access.index');
+            }
+            if ($u->hasRole('Vigilancia Supervisor')) {
+                return redirect()->route('surveillance.index');
+            }
+            if ($u->hasRole('Comercializacion')) {
+                return redirect()->route('sales.index');
+            }
+            if ($u->hasRole('Muelle')) {
+                return redirect()->route('dock.index');
+            }
+            if ($u->hasAnyRole(['Almacen', 'Control de almacen', 'Jefe de Almacen', 'Supervisor APT', 'Auxiliar de Supervision APT'])) {
+                return redirect()->route('apt.index');
+            }
+            if ($u->can('view traffic')) {
+                return redirect()->route('traffic.index');
+            }
+        }
+
         $vesselId = $request->input('vessel_id');
         $dateStart = $request->input('start_date');
         $dateEnd = $request->input('end_date');

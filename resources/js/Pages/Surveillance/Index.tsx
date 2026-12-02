@@ -22,7 +22,13 @@ export default function Index({
     in_plant_count?: number;
     vetoed_count?: number;
 }) {
-    const modules = [
+    const userRoles: string[] = (auth?.user?.roles as string[]) || [];
+    const isCasetaOnly =
+        userRoles.includes("Vigilancia Caseta") &&
+        !userRoles.includes("Vigilancia Supervisor") &&
+        !userRoles.includes("Admin");
+
+    const allModules = [
         {
             title: "Control de Accesos",
             subtitle: "Entradas y Verificación",
@@ -69,6 +75,10 @@ export default function Index({
             badgeColor: vetoed_count > 0 ? "bg-red-100 text-red-800 border-red-200" : "bg-slate-100 text-slate-700 border-slate-200",
         },
     ];
+
+    const modules = isCasetaOnly
+        ? allModules.filter((m) => m.title === "Control de Accesos")
+        : allModules;
 
     return (
         <DashboardLayout user={auth.user} header="Vigilancia y Control de Acceso">
