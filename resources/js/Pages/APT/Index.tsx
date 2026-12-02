@@ -30,13 +30,14 @@ import Swal from "sweetalert2";
 export default function Index({ auth, productionMode = false }: { auth: any; productionMode?: boolean }) {
     const userRoles = (auth?.user?.roles as string[]) || [];
     const isAdmin = userRoles.includes("Admin");
-    const isJefeOrAdmin = userRoles.includes("Jefe de Almacen") || isAdmin;
+    const isJefeOrAdmin = userRoles.includes("Control de almacen") || userRoles.includes("Jefe de Almacen") || isAdmin;
     const isAlmacenOnly = userRoles.includes("Almacen") && !isJefeOrAdmin;
     const isSupervisorApt = userRoles.includes("Supervisor APT") && !isAdmin;
     const isAuxSupApt = userRoles.includes("Auxiliar de Supervision APT") && !isAdmin && !isSupervisorApt;
     const hideScannerAndStatus =
         !isAdmin &&
-        (userRoles.includes("Jefe de Almacen") ||
+        (userRoles.includes("Control de almacen") ||
+            userRoles.includes("Jefe de Almacen") ||
             userRoles.includes("Jefe de Almacén") ||
             isSupervisorApt ||
             isAuxSupApt);

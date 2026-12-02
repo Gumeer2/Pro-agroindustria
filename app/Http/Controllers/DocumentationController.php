@@ -2806,6 +2806,7 @@ class DocumentationController extends Controller
 
         // Verificar rol de Supervisor PROAGRO, Jefe de Almacén o Administrador
         $isJefe = (method_exists($user, 'hasRole') && (
+                $user->hasRole('Control de almacen') ||
                 $user->hasRole('Jefe de Almacen') ||
                 $user->hasRole('Jefe de Almacén') ||
                 $user->hasRole('Supervisor APT') ||

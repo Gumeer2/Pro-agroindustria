@@ -28,7 +28,7 @@ const shifts = ["Turno 1", "Turno 2", "Turno 3", "Turno 1A", "Turno 1B"];
 export default function ProductionManagement({ auth, users = [], lots = [], latestRegistration = null, flash = {}, canManageShift = true }: { auth: any; users?: any[]; lots?: any[]; latestRegistration?: ShiftRegistration | null; flash?: any; canManageShift?: boolean }) {
     const { base_url: baseUrl = "" } = usePage().props as { base_url?: string };
     const userRoles = (auth?.user?.roles as string[]) || [];
-    const isAlmacenOnly = userRoles.includes("Almacen") && !userRoles.includes("Admin") && !userRoles.includes("Jefe de Almacen");
+    const isAlmacenOnly = userRoles.includes("Almacen") && !userRoles.includes("Admin") && !userRoles.includes("Control de almacen") && !userRoles.includes("Jefe de Almacen");
     const today = new Date().toISOString().split("T")[0];
     const [user, setUser] = useState(latestRegistration?.user?.id?.toString() || "");
     const [shift, setShift] = useState(latestRegistration?.shift || "");

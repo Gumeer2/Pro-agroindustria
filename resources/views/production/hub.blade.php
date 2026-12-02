@@ -687,7 +687,7 @@
         $brandSubtitle = $tenantSlug === 'proagro' ? 'Logística Pro-Agroindustria' : $tenantName;
         $userName = $authUser->name ?? 'Usuario';
         $userRole = method_exists($authUser, 'getRoleNames') ? ($authUser->getRoleNames()->first() ?: 'Operador') : 'Operador';
-        $isJefeOrAdmin = (bool) ($authUser && ($authUser->hasRole('Jefe de Almacen') || $authUser->hasRole('Jefe de Almacén') || $authUser->hasRole('Supervisor APT') || $authUser->hasRole('Admin') || ($authUser->is_admin ?? false)));
+        $isJefeOrAdmin = (bool) ($authUser && ($authUser->hasRole('Control de almacen') || $authUser->hasRole('Jefe de Almacen') || $authUser->hasRole('Jefe de Almacén') || $authUser->hasRole('Supervisor APT') || $authUser->hasRole('Admin') || ($authUser->is_admin ?? false)));
         $isSupervisorApt = (bool) ($authUser && $authUser->hasRole('Supervisor APT') && !$authUser->hasRole('Admin'));
         $isAuxSupApt = (bool) (!$isJefeOrAdmin && $authUser && $authUser->hasRole('Auxiliar de Supervision APT'));
     @endphp

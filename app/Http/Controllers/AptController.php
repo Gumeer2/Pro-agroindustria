@@ -518,7 +518,7 @@ class AptController extends Controller
 
     private function isWarehouseChief($user): bool
     {
-        return (bool) ($user && ($user->hasRole('Jefe de Almacen') || $user->hasRole('Jefe de Almacén') || $user->hasRole('Supervisor APT') || $user->hasRole('Admin') || ($user->is_admin ?? false)));
+        return (bool) ($user && ($user->hasRole('Control de almacen') || $user->hasRole('Jefe de Almacen') || $user->hasRole('Jefe de Almacén') || $user->hasRole('Supervisor APT') || $user->hasRole('Admin') || ($user->is_admin ?? false)));
     }
 
     private function productionActivityView(?\App\Models\ProductionShiftStart $registration, Request $request)
