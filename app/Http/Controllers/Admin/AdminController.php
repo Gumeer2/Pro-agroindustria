@@ -60,24 +60,58 @@ class AdminController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:users',
-            'email' => 'required|string|email|max:255|unique:users',
+            'email' => [
+                'required',
+                'string',
+                'email:rfc',
+                'max:255',
+                'unique:users',
+                function ($attribute, $value, $fail) {
+                    if ($this->isDisposableEmailDomain($value)) {
+                        $fail('No se permiten correos temporales o desechables.');
+                    }
+                },
+            ],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'role' => 'required|exists:roles,name',
         ]);
 
-        DB::transaction(function () use ($request) {
+        $user = null;
+
+        DB::transaction(function () use ($request, &$user) {
             $user = User::create([
                 'name' => $request->name,
                 'username' => $request->username,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'status' => 1,
+                'email_verified_at' => now(),
+                'email_verification_code' => null,
+                'email_verification_expires_at' => null,
             ]);
 
             $user->assignRole($request->role);
         });
 
-        return redirect()->route('admin.users.index')->with('success', 'Usuario creado correctamente.');
+        $mailWarning = '';
+        if ($user) {
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)
+                    ->send(new \App\Mail\SecurityCodeMail(
+                        '',
+                        'welcome',
+                        $user->name,
+                        $user->username,
+                        $request->password,
+                        url('/login')
+                    ));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('No se pudo enviar correo de bienvenida a ' . $user->email . ': ' . $e->getMessage());
+                $mailWarning = ' (Aviso: revisa la configuración SMTP en .env para enviar sus credenciales por correo).';
+            }
+        }
+
+        return redirect()->route('admin.users.index')->with('success', 'Usuario creado correctamente. Se enviaron sus credenciales de acceso al correo.' . $mailWarning);
     }
 
     public function edit(User $user)
@@ -100,15 +134,36 @@ class AdminController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             // 'username' => 'required|string|max:255|unique:users,username,' . $user->id, // Allow username updates? Maybe optional
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => [
+                'required',
+                'string',
+                'email:rfc',
+                'max:255',
+                'unique:users,email,' . $user->id,
+                function ($attribute, $value, $fail) {
+                    if ($this->isDisposableEmailDomain($value)) {
+                        $fail('No se permiten correos temporales o desechables.');
+                    }
+                },
+            ],
             'role' => 'required|exists:roles,name',
         ]);
 
-        DB::transaction(function () use ($request, $user) {
-            $user->update([
+        $emailChanged = mb_strtolower(trim($request->email)) !== mb_strtolower(trim($user->email));
+
+        DB::transaction(function () use ($request, $user, $emailChanged) {
+            $updateData = [
                 'name' => $request->name,
                 'email' => $request->email,
-            ]);
+            ];
+
+            if ($emailChanged) {
+                $updateData['email_verified_at'] = now();
+                $updateData['email_verification_code'] = null;
+                $updateData['email_verification_expires_at'] = null;
+            }
+
+            $user->update($updateData);
 
             $user->syncRoles([$request->role]);
 
@@ -120,7 +175,37 @@ class AdminController extends Controller
             }
         });
 
+        if ($emailChanged) {
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)
+                    ->send(new \App\Mail\SecurityCodeMail(
+                        '',
+                        'welcome',
+                        $user->name,
+                        $user->username,
+                        $request->filled('password') ? $request->password : null,
+                        url('/login')
+                    ));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('No se pudo enviar correo de bienvenida a ' . $user->email . ': ' . $e->getMessage());
+            }
+        }
+
         return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado correctamente.');
+    }
+
+    private function isDisposableEmailDomain(string $email): bool
+    {
+        $parts = explode('@', mb_strtolower(trim($email)));
+        if (count($parts) !== 2) {
+            return false;
+        }
+        $disposable = [
+            'yopmail.com', 'mailinator.com', '10minutemail.com', 'guerrillamail.com',
+            'temp-mail.org', 'tempmail.com', 'throwawaymail.com', 'fakeinbox.com',
+            'trashmail.com', 'getnada.com', 'dispostable.com', 'sharklasers.com',
+        ];
+        return in_array($parts[1], $disposable, true);
     }
 
     public function destroy(User $user)

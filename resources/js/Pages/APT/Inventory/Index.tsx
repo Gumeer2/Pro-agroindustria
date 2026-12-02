@@ -26,6 +26,10 @@ interface Props {
 
 export default function InventoryHub({ auth, metrics }: Props) {
     const [searchTerm, setSearchTerm] = useState("");
+    const userRoles = (auth?.user?.roles as string[]) || [];
+    const isAdmin = userRoles.includes("Admin");
+    const isSupervisorApt = userRoles.includes("Supervisor APT") && !isAdmin;
+    const isAuxSupApt = userRoles.includes("Auxiliar de Supervision APT") && !isAdmin && !isSupervisorApt;
     const fromParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("from") : null;
 
     const getBackUrl = () => {
@@ -40,19 +44,19 @@ export default function InventoryHub({ auth, metrics }: Props) {
     };
 
     const searchLower = searchTerm.toLowerCase();
-    const showProductsCard = !searchTerm ||
+    const showProductsCard = !isAuxSupApt && (!searchTerm ||
         "entrada y salida de insumos".includes(searchLower) ||
         "entrada y salida de productos".includes(searchLower) ||
         "productos".includes(searchLower) ||
         "entrada".includes(searchLower) ||
         "salida".includes(searchLower) ||
-        "insumos".includes(searchLower);
+        "insumos".includes(searchLower));
 
-    const showProductionCard = !searchTerm ||
+    const showProductionCard = !isSupervisorApt && !isAuxSupApt && (!searchTerm ||
         "produccion".includes(searchLower) ||
         "producción".includes(searchLower) ||
         "urea".includes(searchLower) ||
-        "planta".includes(searchLower);
+        "planta".includes(searchLower));
 
     return (
         <DashboardLayout user={auth?.user} header="Gestión de Inventarios">

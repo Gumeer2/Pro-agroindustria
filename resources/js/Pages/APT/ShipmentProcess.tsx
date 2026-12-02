@@ -117,6 +117,9 @@ interface HistoryItem {
     third_lot_folio?: string | null;
     third_warehouse?: string | null;
     remaining_programmed_tons?: number | null;
+    transpaleo_from_order_id?: string | null;
+    transpaleo_from_folio?: string | null;
+    transpaleo_at?: string | null;
 }
 
 interface Props {
@@ -1040,6 +1043,7 @@ export default function ShipmentProcess({
 
     const isSamplingReleased = (row: any): boolean => {
         if (!row) return false;
+        if (row.transpaleo_from_order_id) return true;
         const slStatus = row.second_lot_status || row.stowage_plan?.second_lot_status;
         if (slStatus === "in_progress" || slStatus === "lot_assigned") {
             return Boolean(row.finished_at) && (row.sampling_release_status || row.stowage_plan?.sampling_release_status) === "released";
@@ -3542,6 +3546,16 @@ export default function ShipmentProcess({
 
                                             {/* Acciones */}
                                             <td className="px-2.5 py-2.5 text-center whitespace-nowrap">
+                                                {row.transpaleo_from_order_id && (
+                                                    <div className="mb-1 flex justify-center">
+                                                        <span
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
+                                                            title={`Muestras heredadas por Transpaleo desde OE ${row.transpaleo_from_folio || ''}`}
+                                                        >
+                                                            Muestras por Transpaleo ({row.transpaleo_from_folio || 'OE origen'})
+                                                        </span>
+                                                    </div>
+                                                )}
                                                 {isEstibadorUser ? (
                                                     <div className="flex items-center justify-center gap-1 flex-nowrap">
                                                         {isSamplingReleased(row) ? (
@@ -3932,7 +3946,7 @@ export default function ShipmentProcess({
                     setSamplingRevision((r) => r + 1);
                     await refreshHistory();
                 }}
-                hideSaveButton={!isEstibadorUser && !isSecondLotActive(activeSamplingOrder)}
+                hideSaveButton={Boolean(activeSamplingOrder?.transpaleo_from_order_id) || (!isEstibadorUser && !isSecondLotActive(activeSamplingOrder))}
                 isEstibadorUser={isEstibadorUser}
                 canRelease={
                     !isEstibadorUser &&

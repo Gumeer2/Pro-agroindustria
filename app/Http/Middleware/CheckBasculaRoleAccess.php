@@ -41,10 +41,13 @@ class CheckBasculaRoleAccess
                 str_starts_with($path, 'dashboard/') ||
                 $path === 'scale' ||
                 str_starts_with($path, 'scale/') ||
+                $path === 'production' ||
+                str_starts_with($path, 'production/') ||
                 str_starts_with($path, 'documentation/shipment-orders/') ||
                 $path === 'logout';
 
             $isAllowed = str_starts_with($routeName, 'scale.') ||
+                str_starts_with($routeName, 'production.') ||
                 str_starts_with($routeName, 'dashboard.') ||
                 in_array($routeName, $allowedRouteNames, true) ||
                 $isAllowedPath;

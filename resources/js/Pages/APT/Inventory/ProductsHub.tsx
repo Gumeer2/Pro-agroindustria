@@ -139,11 +139,23 @@ export default function ProductsHub({
         }
     };
 
-    const filteredModules = (mainModules || []).filter(
-        (mod) =>
+    const userRoles = (auth?.user?.roles as string[]) || [];
+    const isAdmin = userRoles.includes("Admin");
+    const isSupervisorApt = userRoles.includes("Supervisor APT") && !isAdmin;
+
+    const filteredModules = (mainModules || []).filter((mod) => {
+        if (isSupervisorApt) {
+            const isSalida =
+                mod.slug === "exits" ||
+                mod.name.toLowerCase().includes("salida") ||
+                mod.href.toLowerCase().includes("exits");
+            if (!isSalida) return false;
+        }
+        return (
             mod.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             mod.description.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+        );
+    });
 
     return (
         <DashboardLayout user={auth?.user} header="Entrada y Salida de Insumos">

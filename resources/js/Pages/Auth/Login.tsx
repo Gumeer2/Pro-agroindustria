@@ -1,6 +1,6 @@
 import InputError from "@/Components/InputError";
 import TextInput from "@/Components/TextInput";
-import { Head, useForm } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import { FormEventHandler, useState } from "react";
 import { User, Lock, ArrowRight, Loader2, Anchor } from "lucide-react";
 import Swal from "sweetalert2";
@@ -123,12 +123,22 @@ export default function Login({
 
                         {/* Password Field */}
                         <div className="space-y-2 group">
-                            <label
-                                htmlFor="password"
-                                className="block text-xs font-bold uppercase tracking-widest text-slate-500 ml-1 group-focus-within:text-blue-600 transition-colors"
-                            >
-                                Contraseña
-                            </label>
+                            <div className="flex items-center justify-between">
+                                <label
+                                    htmlFor="password"
+                                    className="block text-xs font-bold uppercase tracking-widest text-slate-500 ml-1 group-focus-within:text-blue-600 transition-colors"
+                                >
+                                    Contraseña
+                                </label>
+                                {canResetPassword && (
+                                    <Link
+                                        href={route("password.request")}
+                                        className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+                                    >
+                                        ¿Olvidaste tu contraseña?
+                                    </Link>
+                                )}
+                            </div>
                             <div className="relative transform transition-all duration-300 group-focus-within:scale-[1.02]">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                     <Lock className="h-5 w-5 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
@@ -159,7 +169,7 @@ export default function Login({
                         </div>
 
                         {status && (
-                            <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-red-600 text-xs font-bold text-center">
+                            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold text-center">
                                 {status}
                             </div>
                         )}

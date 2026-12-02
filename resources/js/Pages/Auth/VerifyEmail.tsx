@@ -1,48 +1,87 @@
+import InputError from "@/Components/InputError";
+import InputLabel from "@/Components/InputLabel";
 import PrimaryButton from "@/Components/PrimaryButton";
+import TextInput from "@/Components/TextInput";
 import GuestLayout from "@/Layouts/GuestLayout";
 import { Head, Link, useForm } from "@inertiajs/react";
 import { FormEventHandler } from "react";
 
 export default function VerifyEmail({ status }: { status?: string }) {
-    const { post, processing } = useForm({});
+    const { data, setData, post, processing, errors } = useForm({
+        code: "",
+    });
 
-    const submit: FormEventHandler = (e) => {
+    const resendForm = useForm({});
+
+    const submitCode: FormEventHandler = (e) => {
         e.preventDefault();
+        post(route("verification.code"));
+    };
 
-        post(route("verification.send"));
+    const resendCode = () => {
+        resendForm.post(route("verification.send"));
     };
 
     return (
         <GuestLayout>
-            <Head title="Email Verification" />
+            <Head title="Verificación de Correo" />
+
+            <h2 className="text-lg font-bold text-gray-800 mb-2">
+                Verifica tu correo electrónico
+            </h2>
 
             <div className="mb-4 text-sm text-gray-600">
-                Thanks for signing up! Before getting started, could you verify
-                your email address by clicking on the link we just emailed to
-                you? If you didn't receive the email, we will gladly send you
-                another.
+                Antes de continuar, ingresa el{" "}
+                <strong>código de 6 dígitos</strong> que enviamos a tu correo
+                electrónico. Si no lo recibiste, puedes solicitar uno nuevo.
             </div>
 
-            {status === "verification-link-sent" && (
-                <div className="mb-4 text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
+            {(status === "verification-code-sent" || status === "verification-link-sent") && (
+                <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
+                    Hemos enviado un nuevo código de 6 dígitos a tu correo electrónico.
                 </div>
             )}
 
-            <form onSubmit={submit}>
-                <div className="mt-4 flex items-center justify-between">
+            <form onSubmit={submitCode} className="space-y-4">
+                <div>
+                    <InputLabel htmlFor="code" value="Código de verificación" />
+                    <TextInput
+                        id="code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={data.code}
+                        placeholder="000000"
+                        className="mt-1 block w-full tracking-[0.4em] text-center font-bold text-lg"
+                        isFocused={true}
+                        onChange={(e) =>
+                            setData("code", e.target.value.replace(/\D/g, "").slice(0, 6))
+                        }
+                    />
+                    <InputError message={errors.code} className="mt-2" />
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
                     <PrimaryButton disabled={processing}>
-                        Resend Verification Email
+                        Verificar correo
                     </PrimaryButton>
+
+                    <button
+                        type="button"
+                        onClick={resendCode}
+                        disabled={resendForm.processing}
+                        className="text-xs font-semibold text-blue-600 hover:text-blue-800 underline disabled:opacity-50"
+                    >
+                        Reenviar código
+                    </button>
 
                     <Link
                         href={route("logout")}
                         method="post"
                         as="button"
-                        className="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                        className="rounded-md text-xs text-gray-600 underline hover:text-gray-900"
                     >
-                        Log Out
+                        Cerrar sesión
                     </Link>
                 </div>
             </form>

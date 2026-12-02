@@ -28,6 +28,9 @@ class User extends Authenticatable
         'role_id',
         'status',
         'is_blocked',
+        'email_verified_at',
+        'email_verification_code',
+        'email_verification_expires_at',
     ];
 
     /**
@@ -38,6 +41,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'email_verification_code',
     ];
 
     /**
@@ -49,7 +53,13 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_verification_expires_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function needsEmailCodeVerification(): bool
+    {
+        return !empty($this->email_verification_code) && is_null($this->email_verified_at);
     }
 }

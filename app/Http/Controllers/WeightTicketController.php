@@ -278,7 +278,7 @@ class WeightTicketController extends Controller
                 $destareBadgeText = 'Pendiente Carga';
 
                 if ($order->shipment_order_id && $order->shipment_order) {
-                    $hasLoadedFinished = !empty($order->shipment_order->loading_finished_at) || $order->shipment_order->status === 'loaded';
+                    $hasLoadedFinished = $this->isOrderReadyAfterLoadOrTranspaleo($order->shipment_order);
                     $isAmmonia = $this->isAmmoniaOrder($order->shipment_order);
                     if (!$hasLoadedFinished) {
                         $canDestare = false;
@@ -882,7 +882,7 @@ class WeightTicketController extends Controller
                     ])->with('error', 'ALERTA: Operación Bloqueada. La orden de embarque (' . ($order->shipment_order->folio ?? $order->folio) . ') no puede destarar hasta que se hayan validado y guardado las ' . $targetSamples . ' muestras de ensacadora (lleva ' . $samplingCheck['samples_count'] . '/' . $targetSamples . ').');
                 }
 
-                $hasLoadedFinished = !empty($order->shipment_order->loading_finished_at) || $order->shipment_order->status === 'loaded';
+                $hasLoadedFinished = $this->isOrderReadyAfterLoadOrTranspaleo($order->shipment_order);
                 if (!$hasLoadedFinished) {
                     $rawStowageCheck = $order->shipment_order->stowage_plan;
                     $stowageArrCheck = is_string($rawStowageCheck) ? json_decode($rawStowageCheck, true) : (is_array($rawStowageCheck) ? $rawStowageCheck : []);
@@ -2033,7 +2033,7 @@ class WeightTicketController extends Controller
                         throw new \Exception("ALERTA: Operación Bloqueada. La orden de embarque (" . ($order->shipment_order->folio ?? $order->folio) . ") no puede destarar hasta que se hayan validado y guardado las {$targetSamples} muestras de ensacadora (lleva " . $samplingCheck['samples_count'] . "/{$targetSamples}).");
                     }
 
-                    $hasLoadedFinished = !empty($order->shipment_order->loading_finished_at) || $order->shipment_order->status === 'loaded';
+                    $hasLoadedFinished = $this->isOrderReadyAfterLoadOrTranspaleo($order->shipment_order);
                     if (!$hasLoadedFinished) {
                         $modLabel = $this->isAmmoniaOrder($order->shipment_order)
                             ? 'Llenaderas (Producción)'
@@ -2802,5 +2802,440 @@ class WeightTicketController extends Controller
             'env1_count' => $env1Count,
             'env2_count' => $env2Count,
         ];
+    }
+
+    /**
+     * Transpaleo: View for transferring Envasado samples from one ShipmentOrder to another compatible ShipmentOrder.
+     */
+    public function transpaleoIndex(Request $request)
+    {
+        $scaleId = (int) ($request->input('scale_id') ?: $request->cookie('selected_scale_id', 1));
+
+        $orders = \App\Models\ShipmentOrder::with([
+            'client',
+            'items.product',
+            'loadingOrders.weight_ticket',
+            'weight_ticket',
+        ])
+            ->whereRaw("UPPER(COALESCE(presentation, '')) LIKE '%ENVAS%'")
+            ->whereNull('transpaleo_to_order_id')
+            ->where('status', '!=', 'cancelled')
+            ->orderByDesc('created_at')
+            ->limit(250)
+            ->get();
+
+        $sourceOrders = [];
+        foreach ($orders as $order) {
+            $history = \App\Models\ShipmentProcessHistory::where('shipment_order_id', $order->id)
+                ->latest()
+                ->first();
+
+            $samples = $this->resolveOrderSamples($order, $history);
+            $isSamplingCompleted = (
+                ($order->sampling_status === 'completed' && !empty($order->sampling_completed_at)) ||
+                ($history && $history->sampling_status === 'completed' && !empty($history->sampling_completed_at))
+            ) && count($samples) > 0;
+
+            if (!$isSamplingCompleted) {
+                continue;
+            }
+
+            $specs = $this->extractEnvasadoSpecs($order);
+            $hasPendingTicket = $this->orderHasInProgressTicket($order);
+            $hasCompletedTicket = $this->orderHasCompletedTicket($order);
+
+            $sourceOrders[] = [
+                'id' => $order->id,
+                'folio' => $order->folio,
+                'client_name' => $order->client?->name ?? $order->client_name ?? 'N/A',
+                'operator_name' => $order->operator_name ?? 'N/A',
+                'plates' => trim(($order->tractor_plate ?? '') . ' / ' . ($order->trailer_plate ?? ''), ' /'),
+                'product' => $specs['raw_product'],
+                'base_product' => $specs['base_product'],
+                'bag_size' => $specs['bag_size'] ?: 'N/A',
+                'bag_type' => $specs['bag_type'] ?: 'SIN TIPO',
+                'sacks_count' => $specs['display_sacks_count'],
+                'programmed_tons' => $specs['programmed_tons'],
+                'samples_count' => count($samples),
+                'sampling_avg' => $history?->sampling_avg ?? $order->sampling_avg,
+                'has_pending_ticket' => $hasPendingTicket,
+                'has_completed_ticket' => $hasCompletedTicket,
+                'scale_state_label' => $hasCompletedTicket
+                    ? 'Ya destarada'
+                    : ($hasPendingTicket ? 'En planta (sin destarar)' : 'Sin ticket activo'),
+                'created_at' => $order->created_at?->format('d/m/Y H:i'),
+            ];
+        }
+
+        return Inertia::render('Scale/Transpaleo', [
+            'sourceOrders' => $sourceOrders,
+            'scaleId' => $scaleId,
+        ]);
+    }
+
+    /**
+     * Transpaleo: Return compatible destination ShipmentOrders for a given source ShipmentOrder.
+     */
+    public function transpaleoCandidates(Request $request)
+    {
+        $sourceId = $request->input('source_id');
+        if (!$sourceId) {
+            return response()->json(['candidates' => []]);
+        }
+
+        $source = \App\Models\ShipmentOrder::with(['client', 'items.product'])
+            ->findOrFail($sourceId);
+
+        $sourceSpecs = $this->extractEnvasadoSpecs($source);
+
+        $candidatesRaw = \App\Models\ShipmentOrder::with([
+            'client',
+            'items.product',
+            'loadingOrders.weight_ticket',
+            'weight_ticket',
+        ])
+            ->where('id', '!=', $source->id)
+            ->whereRaw("UPPER(COALESCE(presentation, '')) LIKE '%ENVAS%'")
+            ->whereNull('transpaleo_from_order_id')
+            ->whereNull('transpaleo_to_order_id')
+            ->whereNotIn('status', ['cancelled', 'completed', 'closed'])
+            ->orderByDesc('created_at')
+            ->limit(300)
+            ->get();
+
+        $candidates = [];
+        foreach ($candidatesRaw as $cand) {
+            if ($this->orderHasCompletedTicket($cand)) {
+                continue;
+            }
+
+            $history = \App\Models\ShipmentProcessHistory::where('shipment_order_id', $cand->id)
+                ->latest()
+                ->first();
+            $existingSamples = $this->resolveOrderSamples($cand, $history);
+            if (count($existingSamples) > 0 || $cand->sampling_status === 'completed' || ($history && $history->sampling_status === 'completed')) {
+                continue;
+            }
+
+            $candSpecs = $this->extractEnvasadoSpecs($cand);
+            if (!$this->areEnvasadoSpecsCompatible($sourceSpecs, $candSpecs)) {
+                continue;
+            }
+
+            $hasPendingTicket = $this->orderHasInProgressTicket($cand);
+
+            $candidates[] = [
+                'id' => $cand->id,
+                'folio' => $cand->folio,
+                'client_name' => $cand->client?->name ?? $cand->client_name ?? 'N/A',
+                'operator_name' => $cand->operator_name ?? 'N/A',
+                'plates' => trim(($cand->tractor_plate ?? '') . ' / ' . ($cand->trailer_plate ?? ''), ' /'),
+                'product' => $candSpecs['raw_product'],
+                'base_product' => $candSpecs['base_product'],
+                'bag_size' => $candSpecs['bag_size'] ?: 'N/A',
+                'bag_type' => $candSpecs['bag_type'] ?: 'SIN TIPO',
+                'sacks_count' => $candSpecs['display_sacks_count'],
+                'programmed_tons' => $candSpecs['programmed_tons'],
+                'has_pending_ticket' => $hasPendingTicket,
+                'scale_state_label' => $hasPendingTicket ? 'Tarada (en planta)' : 'Pendiente de Tara',
+                'created_at' => $cand->created_at?->format('d/m/Y H:i'),
+            ];
+        }
+
+        return response()->json([
+            'candidates' => $candidates,
+        ]);
+    }
+
+    /**
+     * Transpaleo: Execute sample transfer from source ShipmentOrder to destination ShipmentOrder.
+     */
+    public function storeTranspaleo(Request $request)
+    {
+        $validated = $request->validate([
+            'source_order_id' => 'required|string',
+            'destination_order_id' => 'required|string|different:source_order_id',
+        ]);
+
+        try {
+            $result = DB::transaction(function () use ($validated) {
+                $source = \App\Models\ShipmentOrder::with(['items.product', 'loadingOrders.weight_ticket', 'weight_ticket'])
+                    ->where('id', $validated['source_order_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $destination = \App\Models\ShipmentOrder::with(['items.product', 'loadingOrders.weight_ticket', 'weight_ticket'])
+                    ->where('id', $validated['destination_order_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($source->status === 'cancelled') {
+                    throw new \Exception('La orden de embarque origen está cancelada.');
+                }
+                if (!empty($source->transpaleo_to_order_id)) {
+                    throw new \Exception('Las muestras de la orden origen ya fueron transferidas anteriormente.');
+                }
+                if (!empty($destination->transpaleo_from_order_id) || !empty($destination->transpaleo_to_order_id)) {
+                    throw new \Exception('La orden destino ya participó en un transpaleo.');
+                }
+                if (in_array($destination->status, ['cancelled', 'completed', 'closed'], true) || $this->orderHasCompletedTicket($destination)) {
+                    throw new \Exception('La orden destino ya está cerrada, cancelada o destarada.');
+                }
+
+                $sourceHistory = \App\Models\ShipmentProcessHistory::where('shipment_order_id', $source->id)
+                    ->latest()
+                    ->first();
+                $sourceSamples = $this->resolveOrderSamples($source, $sourceHistory);
+                $sourceCompleted = (
+                    ($source->sampling_status === 'completed' && !empty($source->sampling_completed_at)) ||
+                    ($sourceHistory && $sourceHistory->sampling_status === 'completed' && !empty($sourceHistory->sampling_completed_at))
+                ) && count($sourceSamples) > 0;
+
+                if (!$sourceCompleted) {
+                    throw new \Exception('La orden origen no tiene el muestreo completado.');
+                }
+
+                $destHistory = \App\Models\ShipmentProcessHistory::where('shipment_order_id', $destination->id)
+                    ->latest()
+                    ->first();
+                $destSamples = $this->resolveOrderSamples($destination, $destHistory);
+                if (count($destSamples) > 0 || $destination->sampling_status === 'completed' || ($destHistory && $destHistory->sampling_status === 'completed')) {
+                    throw new \Exception('La orden destino ya tiene muestras capturadas.');
+                }
+
+                $sourceSpecs = $this->extractEnvasadoSpecs($source);
+                $destSpecs = $this->extractEnvasadoSpecs($destination);
+                if (!$sourceSpecs['is_envasado'] || !$destSpecs['is_envasado']) {
+                    throw new \Exception('El transpaleo aplica únicamente para órdenes de presentación ENVASADO.');
+                }
+                if (!$this->areEnvasadoSpecsCompatible($sourceSpecs, $destSpecs)) {
+                    throw new \Exception('Las órdenes no coinciden en producto, cantidad de sacos o tipo/tamaño de saco.');
+                }
+
+                $completedAt = $sourceHistory?->sampling_completed_at ?? $source->sampling_completed_at ?? now();
+                $samplingAvg = $sourceHistory?->sampling_avg ?? $source->sampling_avg;
+                $now = now();
+
+                // Copy samples to destination ShipmentOrder
+                $destination->update([
+                    'samples' => $sourceSamples,
+                    'sampling_status' => 'completed',
+                    'sampling_completed_at' => $completedAt,
+                    'sampling_avg' => $samplingAvg,
+                    'transpaleo_from_order_id' => $source->id,
+                    'transpaleo_at' => $now,
+                    'transpaleo_by' => auth()->id(),
+                ]);
+
+                // Sync destination ShipmentProcessHistory if it already exists
+                if ($destHistory) {
+                    $destHistory->update([
+                        'samples' => $sourceSamples,
+                        'sampling_status' => 'completed',
+                        'sampling_completed_at' => $completedAt,
+                        'sampling_avg' => $samplingAvg,
+                    ]);
+                }
+
+                // Mark source as transferred and cancel active ticket if not yet destared
+                $cancelledTicketsCount = 0;
+                $hasCompletedTicket = $this->orderHasCompletedTicket($source);
+
+                $sourceUpdates = [
+                    'transpaleo_to_order_id' => $destination->id,
+                    'transpaleo_at' => $now,
+                    'transpaleo_by' => auth()->id(),
+                ];
+
+                if (!$hasCompletedTicket) {
+                    $loadingOrderIds = \App\Models\LoadingOrder::where('shipment_order_id', $source->id)->pluck('id');
+
+                    $cancelledTicketsCount = WeightTicket::where(function ($q) use ($source, $loadingOrderIds) {
+                        $q->where('shipment_order_id', $source->id);
+                        if ($loadingOrderIds->isNotEmpty()) {
+                            $q->orWhereIn('loading_order_id', $loadingOrderIds);
+                        }
+                    })
+                        ->where('weighing_status', 'in_progress')
+                        ->update(['weighing_status' => 'cancelled']);
+
+                    \App\Models\LoadingOrder::where('shipment_order_id', $source->id)
+                        ->where('status', '!=', 'completed')
+                        ->update(['status' => 'cancelled']);
+
+                    $sourceUpdates['status'] = 'cancelled';
+                }
+
+                $source->update($sourceUpdates);
+
+                return [
+                    'source_folio' => $source->folio,
+                    'destination_folio' => $destination->folio,
+                    'cancelled_tickets' => $cancelledTicketsCount,
+                ];
+            });
+
+            $msg = "Transpaleo realizado: muestras transferidas de OE {$result['source_folio']} a OE {$result['destination_folio']}.";
+            if ($result['cancelled_tickets'] > 0) {
+                $msg .= " El ticket pendiente de la OE origen fue cancelado.";
+            }
+
+            return redirect()->route('scale.transpaleo', ['scale_id' => $request->input('scale_id', 1)])
+                ->with('success', $msg);
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    private function resolveOrderSamples(\App\Models\ShipmentOrder $order, ?\App\Models\ShipmentProcessHistory $history = null): array
+    {
+        $samples = $order->samples ?? [];
+        if (is_string($samples)) {
+            $samples = json_decode($samples, true) ?: [];
+        }
+        $historySamples = $history?->samples ?? [];
+        if (is_string($historySamples)) {
+            $historySamples = json_decode($historySamples, true) ?: [];
+        }
+        if (is_array($historySamples) && count($historySamples) > (is_array($samples) ? count($samples) : 0)) {
+            $samples = $historySamples;
+        }
+        return is_array($samples) ? $samples : [];
+    }
+
+    private function orderHasInProgressTicket(\App\Models\ShipmentOrder $order): bool
+    {
+        $loadingIds = $order->loadingOrders?->pluck('id') ?? collect();
+        return WeightTicket::where(function ($q) use ($order, $loadingIds) {
+            $q->where('shipment_order_id', $order->id);
+            if ($loadingIds->isNotEmpty()) {
+                $q->orWhereIn('loading_order_id', $loadingIds);
+            }
+        })->where('weighing_status', 'in_progress')->exists();
+    }
+
+    private function orderHasCompletedTicket(\App\Models\ShipmentOrder $order): bool
+    {
+        $loadingIds = $order->loadingOrders?->pluck('id') ?? collect();
+        return WeightTicket::where(function ($q) use ($order, $loadingIds) {
+            $q->where('shipment_order_id', $order->id);
+            if ($loadingIds->isNotEmpty()) {
+                $q->orWhereIn('loading_order_id', $loadingIds);
+            }
+        })->where('weighing_status', 'completed')->exists();
+    }
+
+    private function extractEnvasadoSpecs(\App\Models\ShipmentOrder $order): array
+    {
+        $presentation = mb_strtoupper(trim((string) ($order->presentation ?? '')), 'UTF-8');
+        $isEnvasado = str_contains($presentation, 'ENVAS');
+
+        $rawProduct = trim((string) ($order->product ?: ($order->items?->first()?->product?->name ?? '')));
+        $baseProduct = mb_strtoupper(trim((string) preg_replace('/\s*-\s*\d+\s*KG\s*$/i', '', $rawProduct)), 'UTF-8');
+
+        // Bag size: dedicated column -> product suffix -> sacks_count ("25 KG")
+        $bagSize = trim((string) ($order->bag_size ?? ''));
+        if ($bagSize === '' && preg_match('/(\d+)\s*KG\b/i', $rawProduct, $m)) {
+            $bagSize = $m[1] . ' KG';
+        }
+        if ($bagSize === '' && preg_match('/^(\d+)\s*KG$/i', trim((string) ($order->sacks_count ?? '')), $m)) {
+            $bagSize = $m[1] . ' KG';
+        }
+        $bagSize = mb_strtoupper(preg_replace('/\s+/', ' ', $bagSize), 'UTF-8');
+
+        // Bag type: dedicated column -> observations ("TIPO DE SACO: ...") -> ClientOperatorAssignment / ExitOperator
+        $bagType = trim((string) ($order->bag_type ?? ''));
+        if ($bagType === '' && !empty($order->observations) && preg_match('/TIPO\s+DE\s+SACO:\s*([^,\r\n;\.]+)/i', $order->observations, $m)) {
+            $bagType = trim($m[1]);
+        }
+        if ($bagType === '' && !empty($order->operator_name)) {
+            $exitOp = \App\Models\ExitOperator::where('name', $order->operator_name)->first();
+            $assignment = $exitOp && !empty($order->sales_order_id)
+                ? \App\Models\ClientOperatorAssignment::where('operator_id', $exitOp->id)
+                    ->where('sales_order_id', $order->sales_order_id)
+                    ->first()
+                : null;
+            $bagType = (string) ($assignment?->type ?: ($exitOp?->type ?: ($assignment?->sack ?: ($exitOp?->sack ?: ''))));
+        }
+        $bagType = mb_strtoupper(preg_replace('/\s+/', ' ', trim($bagType)), 'UTF-8');
+
+        $rawSacks = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($order->sacks_count ?? ''))), 'UTF-8');
+        $programmedTons = (float) ($order->programmed_tons ?: 0);
+        if ($programmedTons <= 0 && (float) ($order->programmed_weight ?? 0) > 0) {
+            $w = (float) $order->programmed_weight;
+            $programmedTons = $w > 200 ? ($w / 1000.0) : $w;
+        }
+
+        // Normalize sacks count: if manual numeric/SACOS is set, use it; otherwise derive from tons & bagSize
+        $sacksNumeric = null;
+        if ($rawSacks !== '' && !preg_match('/^\d+\s*KG$/i', $rawSacks) && preg_match('/(\d+)/', $rawSacks, $m)) {
+            $sacksNumeric = (int) $m[1];
+        } elseif ($programmedTons > 0 && preg_match('/(\d+)\s*KG/i', $bagSize, $m) && (int) $m[1] > 0) {
+            $sacksNumeric = (int) round(($programmedTons * 1000) / (int) $m[1]);
+        }
+
+        $displaySacks = $sacksNumeric !== null
+            ? "{$sacksNumeric} sacos"
+            : ($rawSacks !== '' ? $rawSacks : "{$programmedTons} TM");
+
+        return [
+            'is_envasado' => $isEnvasado,
+            'raw_product' => $rawProduct,
+            'base_product' => $baseProduct,
+            'bag_size' => $bagSize,
+            'bag_type' => $bagType,
+            'raw_sacks' => $rawSacks,
+            'sacks_numeric' => $sacksNumeric,
+            'programmed_tons' => round($programmedTons, 3),
+            'display_sacks_count' => $displaySacks,
+        ];
+    }
+
+    private function areEnvasadoSpecsCompatible(array $a, array $b): bool
+    {
+        if ($a['base_product'] === '' || $a['base_product'] !== $b['base_product']) {
+            return false;
+        }
+        if ($a['bag_size'] !== $b['bag_size']) {
+            return false;
+        }
+        if ($a['bag_type'] !== $b['bag_type']) {
+            return false;
+        }
+        if ($a['sacks_numeric'] !== null && $b['sacks_numeric'] !== null) {
+            if ($a['sacks_numeric'] !== $b['sacks_numeric']) {
+                return false;
+            }
+        } elseif ($a['raw_sacks'] !== $b['raw_sacks']) {
+            return false;
+        }
+        if (abs($a['programmed_tons'] - $b['programmed_tons']) >= 0.001) {
+            return false;
+        }
+        return true;
+    }
+
+    private function isOrderReadyAfterLoadOrTranspaleo(\App\Models\ShipmentOrder $shipmentOrder): bool
+    {
+        if (!empty($shipmentOrder->loading_finished_at) || $shipmentOrder->status === 'loaded') {
+            return true;
+        }
+
+        if (!empty($shipmentOrder->transpaleo_from_order_id)) {
+            $rawPlan = $shipmentOrder->stowage_plan;
+            $planArr = is_string($rawPlan) ? (json_decode($rawPlan, true) ?: []) : (is_array($rawPlan) ? $rawPlan : []);
+            if (($planArr['weight_adjustment_status'] ?? null) === 'pending') {
+                return false;
+            }
+            if ($shipmentOrder->stowage_plan_status === 'completed' || !empty($planArr) || (int) ($shipmentOrder->stowage_count ?? 0) > 0) {
+                return true;
+            }
+            $history = \App\Models\ShipmentProcessHistory::where('shipment_order_id', $shipmentOrder->id)->latest()->first();
+            if ($history && ($history->stowage_plan_status === 'completed' || !empty($history->stowage_plan) || (int) ($history->stowage_count ?? 0) > 0)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

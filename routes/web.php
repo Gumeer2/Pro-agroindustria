@@ -157,6 +157,11 @@ Route::middleware('auth')->group(function () {
         // OE Tracking in Scale
         Route::get('/scale/oe-tracker', [\App\Http\Controllers\DocumentationController::class , 'oeTrackerIndex'])->name('scale.oe-tracker');
 
+        // Transpaleo (Envasado sample transfer)
+        Route::get('/scale/transpaleo', [\App\Http\Controllers\WeightTicketController::class, 'transpaleoIndex'])->name('scale.transpaleo');
+        Route::get('/scale/transpaleo/candidates', [\App\Http\Controllers\WeightTicketController::class, 'transpaleoCandidates'])->name('scale.transpaleo.candidates');
+        Route::post('/scale/transpaleo', [\App\Http\Controllers\WeightTicketController::class, 'storeTranspaleo'])->name('scale.transpaleo.store');
+
         Route::resource('scale', \App\Http\Controllers\WeightTicketController::class);
 
         // Quality Module

@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
@@ -1012,7 +1012,7 @@
 <body>
 @php
     $authUser = auth()->user();
-    $isJefeOrAdmin = (bool) ($authUser && ($authUser->hasRole('Jefe de Almacen') || $authUser->hasRole('Admin') || ($authUser->is_admin ?? false)));
+    $isJefeOrAdmin = (bool) ($authUser && ($authUser->hasRole('Jefe de Almacen') || $authUser->hasRole('Supervisor APT') || $authUser->hasRole('Admin') || ($authUser->is_admin ?? false)));
     $isAlmacenista = !$isJefeOrAdmin && $authUser && method_exists($authUser, 'getRoleNames')
         && collect($authUser->getRoleNames())->contains(fn ($role) => str_contains(strtolower($role), 'almac'));
     $tenant = config('app.tenant');

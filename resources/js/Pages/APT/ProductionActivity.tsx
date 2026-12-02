@@ -3,6 +3,9 @@ import { Head, Link } from "@inertiajs/react";
 import { ArrowLeft, Camera, Check, ChevronDown, Plus, Save } from "lucide-react";
 
 export default function ProductionActivity({ auth, registration }: { auth: any; registration: any }) {
+    const userRoles = (auth?.user?.roles as string[]) || [];
+    const isSupervisorApt = userRoles.includes("Supervisor APT") && !userRoles.includes("Admin");
+
     if (!registration) {
         return (
             <DashboardLayout user={auth.user} header="Gestión de la Producción">
@@ -31,8 +34,13 @@ export default function ProductionActivity({ auth, registration }: { auth: any; 
                             <ArrowLeft className="h-4 w-4" /> Volver a Gestión de la producción
                         </Link>
                     </div>
-                    <header className="mb-4 bg-gradient-to-r from-slate-900 to-blue-900 px-4 sm:px-5 py-2 text-xl sm:text-2xl font-black uppercase tracking-wide text-white shadow-lg">
-                        Gestión de la producción
+                    <header className="mb-4 bg-gradient-to-r from-slate-900 to-blue-900 px-4 sm:px-5 py-2 text-xl sm:text-2xl font-black uppercase tracking-wide text-white shadow-lg flex items-center justify-between gap-4">
+                        <span>Gestión de la producción</span>
+                        {isSupervisorApt && (
+                            <span className="text-xs font-bold bg-amber-400 text-slate-900 px-3 py-1 rounded-full">
+                                Modificaciones
+                            </span>
+                        )}
                     </header>
                     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
                         <section className="space-y-3 rounded-2xl sm:rounded-[3rem] bg-slate-200 p-3.5 sm:p-5">

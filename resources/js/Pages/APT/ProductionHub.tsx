@@ -1,11 +1,17 @@
 import DashboardLayout from "@/Layouts/DashboardLayout";
 import { Head, Link } from "@inertiajs/react";
-import { UserCheck, ClipboardList, ArrowLeft } from "lucide-react";
+import { UserCheck, ClipboardList, ArrowLeft, Factory, ListChecks } from "lucide-react";
 
 export default function ProductionHub({ auth }: { auth: any }) {
-    const submodules = [
+    const userRoles = (auth?.user?.roles as string[]) || [];
+    const isAdmin = userRoles.includes("Admin");
+    const isSupervisorApt = userRoles.includes("Supervisor APT");
+    const isAuxSupApt = userRoles.includes("Auxiliar de Supervision APT") && !isAdmin && !isSupervisorApt;
+
+    const allSubmodules = [
         {
             id: 1,
+            key: "assign_lot",
             name: "Asignación Lote Empleado",
             description: "Completar datos para iniciar el turno y asignar el lote.",
             icon: UserCheck,
@@ -15,6 +21,7 @@ export default function ProductionHub({ auth }: { auth: any }) {
         },
         {
             id: 2,
+            key: "lots_report",
             name: "Reporte de Lotes",
             description: "Consulta e historial de reportes de lotes registrados.",
             icon: ClipboardList,
@@ -22,7 +29,42 @@ export default function ProductionHub({ auth }: { auth: any }) {
             color: "bg-emerald-50 text-emerald-600",
             hover: "hover:border-emerald-500",
         },
+        ...(isAuxSupApt || isSupervisorApt
+            ? [
+                  {
+                      id: 3,
+                      key: "capture",
+                      name: "Gestión de la producción / Captura",
+                      description: "Captura y seguimiento de actividades de producción.",
+                      icon: Factory,
+                      href: route("apt.management.activity"),
+                      color: "bg-indigo-50 text-indigo-600",
+                      hover: "hover:border-indigo-500",
+                  },
+              ]
+            : []),
+        ...(isSupervisorApt
+            ? [
+                  {
+                      id: 4,
+                      key: "assignments_control",
+                      name: "Control de Asignaciones",
+                      description: "Supervisión y control de asignaciones.",
+                      icon: ListChecks,
+                      href: route("apt.management.assignments.control"),
+                      color: "bg-amber-50 text-amber-600",
+                      hover: "hover:border-amber-500",
+                  },
+              ]
+            : []),
     ];
+
+    const submodules = allSubmodules.filter((item) => {
+        if (isAuxSupApt && item.key === "assign_lot") {
+            return false;
+        }
+        return true;
+    });
 
     return (
         <DashboardLayout user={auth.user} header="Gestión de la Producción">

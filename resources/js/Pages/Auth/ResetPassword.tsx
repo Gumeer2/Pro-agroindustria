@@ -3,19 +3,20 @@ import InputLabel from "@/Components/InputLabel";
 import PrimaryButton from "@/Components/PrimaryButton";
 import TextInput from "@/Components/TextInput";
 import GuestLayout from "@/Layouts/GuestLayout";
-import { Head, useForm } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import { FormEventHandler } from "react";
 
 export default function ResetPassword({
-    token,
     email,
+    status,
 }: {
-    token: string;
-    email: string;
+    token?: string;
+    email?: string;
+    status?: string;
 }) {
     const { data, setData, post, processing, errors, reset } = useForm({
-        token: token,
-        email: email,
+        email: email || "",
+        code: "",
         password: "",
         password_confirmation: "",
     });
@@ -30,11 +31,21 @@ export default function ResetPassword({
 
     return (
         <GuestLayout>
-            <Head title="Reset Password" />
+            <Head title="Restablecer Contraseña" />
 
-            <form onSubmit={submit}>
+            <h2 className="text-lg font-bold text-gray-800 mb-2">
+                Restablecer contraseña
+            </h2>
+
+            {status && (
+                <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
+                    {status}
+                </div>
+            )}
+
+            <form onSubmit={submit} className="space-y-4">
                 <div>
-                    <InputLabel htmlFor="email" value="Email" />
+                    <InputLabel htmlFor="email" value="Correo electrónico" />
 
                     <TextInput
                         id="email"
@@ -49,8 +60,29 @@ export default function ResetPassword({
                     <InputError message={errors.email} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
-                    <InputLabel htmlFor="password" value="Password" />
+                <div>
+                    <InputLabel htmlFor="code" value="Código de 6 dígitos" />
+
+                    <TextInput
+                        id="code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        name="code"
+                        value={data.code}
+                        placeholder="000000"
+                        className="mt-1 block w-full tracking-[0.4em] text-center font-bold text-lg"
+                        isFocused={true}
+                        onChange={(e) =>
+                            setData("code", e.target.value.replace(/\D/g, "").slice(0, 6))
+                        }
+                    />
+
+                    <InputError message={errors.code} className="mt-2" />
+                </div>
+
+                <div>
+                    <InputLabel htmlFor="password" value="Nueva contraseña" />
 
                     <TextInput
                         id="password"
@@ -59,21 +91,21 @@ export default function ResetPassword({
                         value={data.password}
                         className="mt-1 block w-full"
                         autoComplete="new-password"
-                        isFocused={true}
                         onChange={(e) => setData("password", e.target.value)}
                     />
 
                     <InputError message={errors.password} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
+                <div>
                     <InputLabel
                         htmlFor="password_confirmation"
-                        value="Confirm Password"
+                        value="Confirmar contraseña"
                     />
 
                     <TextInput
                         type="password"
+                        id="password_confirmation"
                         name="password_confirmation"
                         value={data.password_confirmation}
                         className="mt-1 block w-full"
@@ -89,9 +121,16 @@ export default function ResetPassword({
                     />
                 </div>
 
-                <div className="mt-4 flex items-center justify-end">
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Reset Password
+                <div className="flex items-center justify-between pt-2">
+                    <Link
+                        href={route("password.request")}
+                        className="text-xs text-gray-600 underline hover:text-gray-900"
+                    >
+                        Solicitar otro código
+                    </Link>
+
+                    <PrimaryButton disabled={processing}>
+                        Cambiar contraseña
                     </PrimaryButton>
                 </div>
             </form>

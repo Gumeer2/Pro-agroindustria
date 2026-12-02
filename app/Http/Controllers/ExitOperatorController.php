@@ -475,6 +475,9 @@ class ExitOperatorController extends Controller
                     'type' => $typeVal,
                     'part_number' => $partNumberVal,
                 ]);
+
+                // Sincronizar cambios (TM, Saco, Tipo, Presentación) con la Orden de Embarque si ya está creada
+                $this->syncLinkedShipmentOrderFromAssignment($currentAssignment, $salesOrder, (float) $validated['tm'], $validated['presentation'], $sackVal, $typeVal);
             } else {
                 ClientOperatorAssignment::create([
                     'operator_id' => $operator->id,
@@ -749,6 +752,94 @@ class ExitOperatorController extends Controller
             $normalized = mb_strtoupper(trim($name), 'UTF-8');
             
             \App\Models\TransportLine::firstOrCreate(['name' => $normalized]);
+        }
+    }
+
+    /**
+     * Sync changes (TM, Saco, Tipo, Presentación, OV) from an updated ClientOperatorAssignment
+     * to its already-created ShipmentOrder without touching unrelated records.
+     */
+    private function syncLinkedShipmentOrderFromAssignment(
+        ClientOperatorAssignment $assignment,
+        SalesOrder $salesOrder,
+        float $tm,
+        string $presentation,
+        ?string $sackVal,
+        ?string $typeVal
+    ): void {
+        $shipmentOrder = null;
+        if (!empty($assignment->shipment_order_id)) {
+            $shipmentOrder = \App\Models\ShipmentOrder::find($assignment->shipment_order_id);
+        }
+        if (!$shipmentOrder && !empty($assignment->loading_order_id)) {
+            $loadingOrder = \App\Models\LoadingOrder::find($assignment->loading_order_id);
+            if ($loadingOrder && !empty($loadingOrder->shipment_order_id)) {
+                $shipmentOrder = \App\Models\ShipmentOrder::find($loadingOrder->shipment_order_id);
+            }
+        }
+
+        if (!$shipmentOrder || in_array($shipmentOrder->status, ['completed', 'closed', 'cancelled'], true)) {
+            return;
+        }
+
+        $oldSalesOrderId = $shipmentOrder->sales_order_id;
+        $presUpper = mb_strtoupper(trim($presentation), 'UTF-8');
+        $isGranel = ($presUpper === 'GRANEL');
+
+        $baseProduct = trim((string) preg_replace('/\s*-\s*\d+\s*KG\s*$/i', '', (string) ($shipmentOrder->product ?? '')));
+        if ($baseProduct === '' && !empty($salesOrder->product)) {
+            $baseProduct = trim((string) $salesOrder->product);
+        }
+
+        $cleanObs = trim((string) preg_replace('/\bTIPO DE SACO:\s*[^,\r\n;\.]+/i', '', (string) ($shipmentOrder->observations ?? '')));
+        $cleanObs = trim((string) preg_replace('/\s{2,}/', ' ', $cleanObs));
+
+        $updates = [
+            'sales_order_id' => $salesOrder->id,
+            'client_id' => $salesOrder->client_id,
+            'presentation' => $presUpper,
+            'programmed_tons' => $tm,
+        ];
+
+        if ($isGranel) {
+            $updates['product'] = $baseProduct !== '' ? $baseProduct : $shipmentOrder->product;
+            $updates['bag_size'] = null;
+            $updates['bag_type'] = null;
+            $updates['sacks_count'] = null;
+            $updates['observations'] = $cleanObs !== '' ? $cleanObs : null;
+        } else {
+            $sackNumeric = $sackVal ? preg_replace('/[^0-9]/', '', $sackVal) : '';
+            $bagSize = $sackNumeric !== ''
+                ? ($sackNumeric . ' KG')
+                : ($sackVal ? mb_strtoupper(trim($sackVal), 'UTF-8') : null);
+
+            $updates['product'] = ($bagSize && $baseProduct !== '')
+                ? ($baseProduct . ' - ' . $bagSize)
+                : ($baseProduct !== '' ? $baseProduct : $shipmentOrder->product);
+            $updates['bag_size'] = $bagSize;
+            $updates['bag_type'] = $typeVal ? mb_strtoupper(trim($typeVal), 'UTF-8') : null;
+
+            if ($sackNumeric !== '' && (int) $sackNumeric > 0 && $tm > 0) {
+                $calcSacks = (int) round(($tm * 1000) / (int) $sackNumeric);
+                $updates['sacks_count'] = "{$calcSacks} SACOS";
+            } elseif ($bagSize) {
+                $updates['sacks_count'] = $bagSize;
+            }
+
+            if ($typeVal) {
+                $typeText = 'TIPO DE SACO: ' . mb_strtoupper(trim($typeVal), 'UTF-8');
+                $updates['observations'] = $cleanObs !== '' ? ($cleanObs . ' ' . $typeText) : $typeText;
+            } else {
+                $updates['observations'] = $cleanObs !== '' ? $cleanObs : null;
+            }
+        }
+
+        $shipmentOrder->update($updates);
+
+        $salesOrder->syncLoadedQuantity();
+        if ($oldSalesOrderId && $oldSalesOrderId !== $salesOrder->id) {
+            $oldSalesOrder = SalesOrder::find($oldSalesOrderId);
+            $oldSalesOrder?->syncLoadedQuantity();
         }
     }
 }

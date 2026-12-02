@@ -20,6 +20,7 @@ class ShipmentOrder extends Model
         'stowage_plan_saved_at' => 'datetime',
         'samples' => 'array',
         'sampling_completed_at' => 'datetime',
+        'transpaleo_at' => 'datetime',
     ];
 
     public function sales_order()
@@ -97,6 +98,16 @@ class ShipmentOrder extends Model
     public function lot()
     {
         return $this->belongsTo(Lot::class, 'lot_id');
+    }
+
+    public function transpaleoFromOrder()
+    {
+        return $this->belongsTo(ShipmentOrder::class, 'transpaleo_from_order_id');
+    }
+
+    public function transpaleoToOrder()
+    {
+        return $this->belongsTo(ShipmentOrder::class, 'transpaleo_to_order_id');
     }
 
     public function loadingOrders()

@@ -687,7 +687,9 @@
         $brandSubtitle = $tenantSlug === 'proagro' ? 'Logística Pro-Agroindustria' : $tenantName;
         $userName = $authUser->name ?? 'Usuario';
         $userRole = method_exists($authUser, 'getRoleNames') ? ($authUser->getRoleNames()->first() ?: 'Operador') : 'Operador';
-        $isJefeOrAdmin = (bool) ($authUser && ($authUser->hasRole('Jefe de Almacen') || $authUser->hasRole('Jefe de Almacén') || $authUser->hasRole('Admin') || ($authUser->is_admin ?? false)));
+        $isJefeOrAdmin = (bool) ($authUser && ($authUser->hasRole('Jefe de Almacen') || $authUser->hasRole('Jefe de Almacén') || $authUser->hasRole('Supervisor APT') || $authUser->hasRole('Admin') || ($authUser->is_admin ?? false)));
+        $isSupervisorApt = (bool) ($authUser && $authUser->hasRole('Supervisor APT') && !$authUser->hasRole('Admin'));
+        $isAuxSupApt = (bool) (!$isJefeOrAdmin && $authUser && $authUser->hasRole('Auxiliar de Supervision APT'));
     @endphp
 
     <div class="app-shell">
@@ -828,7 +830,7 @@
                             <span>Clientes</span>
                         </a>
                     @endif
-                    @if($authUser?->hasRole('Admin') || $authUser?->hasRole('Estibadores') || $authUser?->hasRole('estibadores') || $authUser?->can('view apt'))
+                    @if(($authUser?->hasRole('Admin') || $authUser?->hasRole('Estibadores') || $authUser?->hasRole('estibadores') || $authUser?->can('view apt')) && (!$authUser?->hasAnyRole(['Supervisor APT', 'Auxiliar de Supervision APT']) || $authUser?->hasRole('Admin')))
                         <a href="{{ route('apt.estibadores') }}"
                             class="app-nav-link {{ request()->routeIs('apt.estibadores') ? 'active' : '' }}"
                             title="Estibadores">
@@ -907,13 +909,23 @@
                 </div>
 
                 <div class="hub-grid">
-                    <a href="{{ route('apt.management') }}" class="hub-card hub-card-blue">
-                        <div class="hub-icon-wrap icon-blue">
-                            <i class="fa-solid fa-user-gear"></i>
-                        </div>
-                        <h3>Asignación Lote Empleado</h3>
-                        <p>Completar datos para iniciar el turno y asignar el lote.</p>
-                    </a>
+                    @if(!$isAuxSupApt && !$isSupervisorApt)
+                        <a href="{{ route('apt.management') }}" class="hub-card hub-card-blue">
+                            <div class="hub-icon-wrap icon-blue">
+                                <i class="fa-solid fa-user-gear"></i>
+                            </div>
+                            <h3>Asignación Lote Empleado</h3>
+                            <p>Completar datos para iniciar el turno y asignar el lote.</p>
+                        </a>
+                    @else
+                        <a href="{{ route('apt.management.activity') }}" class="hub-card hub-card-blue">
+                            <div class="hub-icon-wrap icon-blue">
+                                <i class="fa-solid fa-industry"></i>
+                            </div>
+                            <h3>{{ $isSupervisorApt ? 'Gestión de la producción (Modificaciones)' : 'Gestión de la producción / Captura' }}</h3>
+                            <p>{{ $isSupervisorApt ? 'Modificaciones de captura e incidencias de producción.' : 'Captura y seguimiento de actividades de producción.' }}</p>
+                        </a>
+                    @endif
 
                     <a href="{{ route('apt.management.lots.report') }}" class="hub-card hub-card-emerald">
                         <div class="hub-icon-wrap icon-emerald">

@@ -19,6 +19,7 @@ import {
     FileText,
     Clock,
     Hourglass,
+    ArrowLeftRight,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import Pagination from "@/Components/Pagination";
@@ -267,6 +268,14 @@ export default function Index({
             hover: "hover:border-teal-500",
             href: route("scale.oe-tracker"),
             subtitle: "Monitoreo de Carga"
+        },
+        {
+            name: "Transpaleo",
+            icon: ArrowLeftRight,
+            color: "bg-amber-50 text-amber-600",
+            hover: "hover:border-amber-500",
+            href: route("scale.transpaleo") + `?scale_id=${scaleId}`,
+            subtitle: "Solo Envasado · Transferencia de muestras"
         },
     ];
 
@@ -596,7 +605,11 @@ export default function Index({
                                                 <td colSpan={10} className="px-6 py-12 text-center text-gray-500">
                                                     <Truck className="mx-auto h-12 w-12 text-indigo-200 mb-3" />
                                                     <p className="text-lg font-medium text-gray-900">No hay unidades pendientes</p>
-                                                    <p className="text-sm text-gray-500">En esta categoría.</p>
+                                                    <p className="text-sm text-gray-500">
+                                                        {total_active_units > 0
+                                                            ? `Hay ${total_active_units} unidad(es) activa(s) en otra báscula. Cambia la Báscula Activa (#${scaleId}) arriba a la derecha.`
+                                                            : "En esta categoría."}
+                                                    </p>
                                                 </td>
                                             </tr>
                                         )}

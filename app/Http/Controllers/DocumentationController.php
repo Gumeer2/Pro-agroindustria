@@ -252,6 +252,7 @@ class DocumentationController extends Controller
         if ($validated['presentation'] === 'ENVASADO' && $request->has('sack_type')) {
             $sackType = $request->input('sack_type');
             $validated['sacks_count'] = $sackType . ' KG';
+            $validated['bag_size'] = !empty($sackType) ? ($sackType . ' KG') : null;
             
             // Append sack size to product name if not already there
             if ($sackType && !empty($validated['product'])) {
@@ -260,6 +261,9 @@ class DocumentationController extends Controller
                     $validated['product'] .= $suffix;
                 }
             }
+        } elseif ($validated['presentation'] !== 'ENVASADO') {
+            $validated['bag_size'] = null;
+            $validated['bag_type'] = null;
         }
 
         // Remove auxiliary fields not in DB
@@ -294,6 +298,7 @@ class DocumentationController extends Controller
                 ? \App\Models\ClientOperatorAssignment::where('operator_id', $exitOp->id)->where('sales_order_id', $validated['sales_order_id'])->first() 
                 : null;
             $sackType = $assignment?->type ?: ($exitOp?->type ?: ($assignment?->sack ?: ($exitOp?->sack ?: null)));
+            $validated['bag_type'] = $sackType ? strtoupper(trim($sackType)) : null;
             if ($sackType && !str_contains(strtoupper($validated['observations'] ?? ''), strtoupper($sackType))) {
                 $typeText = "TIPO DE SACO: " . strtoupper($sackType);
                 $validated['observations'] = !empty($validated['observations']) 
@@ -301,6 +306,8 @@ class DocumentationController extends Controller
                     : $typeText;
             }
         } else {
+            $validated['bag_size'] = null;
+            $validated['bag_type'] = null;
             if (!empty($validated['observations'])) {
                 $validated['observations'] = trim(preg_replace('/\bTIPO DE SACO:\s*[^,\r\n;\.]+/i', '', $validated['observations']));
                 $validated['observations'] = trim(preg_replace('/\s{2,}/', ' ', $validated['observations']));
@@ -1419,6 +1426,7 @@ class DocumentationController extends Controller
         $validated['shortage_balance'] = $request->input('balance');
         if ($validated['presentation'] === 'ENVASADO') {
             $sackType = (string)$request->input('sack_type');
+            $validated['bag_size'] = !empty($sackType) ? ($sackType . ' KG') : ($order->bag_size ?? null);
             
             // Clean existing suffix if present before adding updated one to avoid duplication
             if (!empty($validated['product'])) {
@@ -1469,6 +1477,7 @@ class DocumentationController extends Controller
                 ? \App\Models\ClientOperatorAssignment::where('operator_id', $exitOp->id)->where('sales_order_id', $validated['sales_order_id'])->first() 
                 : null;
             $sackType = $assignment?->type ?: ($exitOp?->type ?: ($assignment?->sack ?: ($exitOp?->sack ?: null)));
+            $validated['bag_type'] = $sackType ? strtoupper(trim($sackType)) : null;
             if ($sackType && !str_contains(strtoupper($validated['observations'] ?? ''), strtoupper($sackType))) {
                 $typeText = "TIPO DE SACO: " . strtoupper($sackType);
                 $validated['observations'] = !empty($validated['observations']) 
@@ -1476,6 +1485,8 @@ class DocumentationController extends Controller
                     : $typeText;
             }
         } else {
+            $validated['bag_size'] = null;
+            $validated['bag_type'] = null;
             if (!empty($validated['observations'])) {
                 $validated['observations'] = trim(preg_replace('/\bTIPO DE SACO:\s*[^,\r\n;\.]+/i', '', $validated['observations']));
                 $validated['observations'] = trim(preg_replace('/\s{2,}/', ' ', $validated['observations']));
@@ -2797,6 +2808,8 @@ class DocumentationController extends Controller
         $isJefe = (method_exists($user, 'hasRole') && (
                 $user->hasRole('Jefe de Almacen') ||
                 $user->hasRole('Jefe de Almacén') ||
+                $user->hasRole('Supervisor APT') ||
+                $user->hasRole('Auxiliar de Supervision APT') ||
                 $user->hasRole('Supervisor') ||
                 $user->hasRole('APT') ||
                 $user->hasRole('Almacen') ||
@@ -3861,6 +3874,9 @@ class DocumentationController extends Controller
             'third_lot_folio' => is_array($stowagePlan) ? ($stowagePlan['third_lot_folio'] ?? null) : null,
             'third_warehouse' => is_array($stowagePlan) ? ($stowagePlan['third_warehouse'] ?? null) : null,
             'remaining_programmed_tons' => is_array($stowagePlan) && isset($stowagePlan['remaining_programmed_tons']) ? (float) $stowagePlan['remaining_programmed_tons'] : null,
+            'transpaleo_from_order_id' => $order?->transpaleo_from_order_id,
+            'transpaleo_from_folio' => $order?->transpaleoFromOrder?->folio,
+            'transpaleo_at' => $order?->transpaleo_at ? \Carbon\Carbon::parse($order->transpaleo_at)->toIso8601String() : null,
         ];
     }
 
@@ -3946,6 +3962,9 @@ class DocumentationController extends Controller
             'third_lot_folio' => is_array($stowagePlan) ? ($stowagePlan['third_lot_folio'] ?? null) : null,
             'third_warehouse' => is_array($stowagePlan) ? ($stowagePlan['third_warehouse'] ?? null) : null,
             'remaining_programmed_tons' => is_array($stowagePlan) && isset($stowagePlan['remaining_programmed_tons']) ? (float) $stowagePlan['remaining_programmed_tons'] : null,
+            'transpaleo_from_order_id' => $order->transpaleo_from_order_id,
+            'transpaleo_from_folio' => $order->transpaleoFromOrder?->folio,
+            'transpaleo_at' => $order->transpaleo_at ? \Carbon\Carbon::parse($order->transpaleo_at)->toIso8601String() : null,
         ];
     }
 

@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
@@ -941,7 +941,7 @@
                     <span>Clientes</span>
                 </a>
                 @endif
-                @if($authUser?->hasRole('Admin') || $authUser?->hasRole('Estibadores') || $authUser?->hasRole('estibadores') || $authUser?->can('view apt'))
+                @if(($authUser?->hasRole('Admin') || $authUser?->hasRole('Estibadores') || $authUser?->hasRole('estibadores') || $authUser?->can('view apt')) && (!$authUser?->hasAnyRole(['Supervisor APT', 'Auxiliar de Supervision APT']) || $authUser?->hasRole('Admin')))
                 <a href="{{ route('apt.estibadores') }}" class="app-nav-link {{ request()->routeIs('apt.estibadores') ? 'active' : '' }}" title="Estibadores">
                     @if(request()->routeIs('apt.estibadores'))
                     <div class="active-indicator"></div>
