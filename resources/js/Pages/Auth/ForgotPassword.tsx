@@ -1,11 +1,11 @@
 import InputError from "@/Components/InputError";
-import PrimaryButton from "@/Components/PrimaryButton";
 import TextInput from "@/Components/TextInput";
-import GuestLayout from "@/Layouts/GuestLayout";
-import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, useForm, usePage } from "@inertiajs/react";
 import { FormEventHandler } from "react";
+import { Mail, ArrowRight, ArrowLeft, Loader2, Anchor } from "lucide-react";
 
 export default function ForgotPassword({ status }: { status?: string }) {
+    const { tenant } = (usePage().props as any) || {};
     const { data, setData, post, processing, errors } = useForm({
         email: "",
     });
@@ -16,58 +16,121 @@ export default function ForgotPassword({ status }: { status?: string }) {
     };
 
     return (
-        <GuestLayout>
-            <Head title="Recuperar Contraseña" />
+        <div className="relative min-h-screen w-full overflow-hidden flex items-center justify-center">
+            <Head title={`Recuperar Contraseña - ${tenant?.name || "VECODE"}`} />
 
-            <h2 className="text-lg font-bold text-gray-800 mb-2">
-                ¿Olvidaste tu contraseña?
-            </h2>
-
-            <div className="mb-4 text-sm text-gray-600">
-                Ingresa tu correo electrónico registrado y te enviaremos un{" "}
-                <strong>código de 6 dígitos</strong> para que puedas establecer
-                una nueva contraseña.
+            {/* Background Image with Overlay */}
+            <div
+                className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat transform scale-105"
+                style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
+            >
+                <div className="absolute inset-0 bg-gradient-to-br from-blue-900/40 via-slate-900/20 to-indigo-900/40 backdrop-blur-[2px]"></div>
             </div>
 
-            {status && (
-                <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm font-medium text-emerald-700">
-                    {status}
+            {/* Glass Card */}
+            <div className="relative z-10 w-full max-w-md px-4 perspective-1000">
+                <div className="bg-white/80 backdrop-blur-2xl border border-white/40 shadow-[0_8px_32px_0_rgba(31,38,135,0.37)] rounded-3xl p-8 md:p-10 animate-in fade-in zoom-in duration-500">
+                    {/* Header */}
+                    <div className="text-center mb-7 space-y-3">
+                        <div className="flex justify-center items-center mb-4">
+                            <div className="p-2 rounded-xl">
+                                <img
+                                    src={tenant?.logo || "/images/Proagro2.png"}
+                                    alt={tenant?.name || "Logo"}
+                                    className="h-16 w-auto object-contain"
+                                    onError={(e) => {
+                                        e.currentTarget.src = "/images/logovecode.png";
+                                    }}
+                                />
+                            </div>
+                        </div>
+                        <h2 className="text-2xl font-black text-slate-800 tracking-tight">
+                            Recuperar <span className="text-blue-600">Contraseña</span>
+                        </h2>
+                        <p className="text-slate-600 font-medium text-xs leading-relaxed">
+                            Ingresa tu correo electrónico registrado y te enviaremos un{" "}
+                            <strong className="text-slate-800">código de 6 dígitos</strong>{" "}
+                            para restablecer tu acceso.
+                        </p>
+                    </div>
+
+                    {status && (
+                        <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold text-center">
+                            {status}
+                        </div>
+                    )}
+
+                    <form onSubmit={submit} className="space-y-5">
+                        <div className="space-y-2 group">
+                            <label
+                                htmlFor="email"
+                                className="block text-xs font-bold uppercase tracking-widest text-slate-500 ml-1 group-focus-within:text-blue-600 transition-colors"
+                            >
+                                Correo Electrónico
+                            </label>
+                            <div className="relative transform transition-all duration-300 group-focus-within:scale-[1.02]">
+                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                    <Mail className="h-5 w-5 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+                                </div>
+                                <TextInput
+                                    id="email"
+                                    type="email"
+                                    name="email"
+                                    value={data.email}
+                                    className="block w-full pl-12 pr-4 py-3 bg-white/50 border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all font-semibold text-slate-700 placeholder:text-slate-400"
+                                    placeholder="correo@ejemplo.com"
+                                    isFocused={true}
+                                    onChange={(e) => setData("email", e.target.value)}
+                                />
+                            </div>
+                            <InputError message={errors.email} className="text-xs font-semibold ml-1" />
+                        </div>
+
+                        <div className="pt-1 space-y-3">
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="group w-full flex justify-center items-center gap-2 py-3.5 px-4 border border-transparent rounded-xl shadow-lg shadow-blue-500/30 text-sm font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                            >
+                                {processing ? (
+                                    <>
+                                        <Loader2 className="w-5 h-5 animate-spin" />
+                                        Enviando código...
+                                    </>
+                                ) : (
+                                    <>
+                                        Enviar Código
+                                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                                    </>
+                                )}
+                            </button>
+
+                            <div className="text-center pt-1">
+                                <Link
+                                    href={route("login")}
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-600 transition-colors"
+                                >
+                                    <ArrowLeft className="w-3.5 h-3.5" />
+                                    Volver al inicio de sesión
+                                </Link>
+                            </div>
+                        </div>
+                    </form>
+
+                    {/* Footer */}
+                    <div className="mt-7 text-center text-xs text-slate-400 font-medium">
+                        <p>{tenant?.copyright_text || `© ${new Date().getFullYear()} VECODE. Todos los derechos reservados.`}</p>
+                        <div className="mt-1.5 flex justify-center gap-2 opacity-60">
+                            <Anchor className="w-3 h-3" />
+                            <span>Sistema Integral de Ventas y Control de Despacho Pro-Agroindustria</span>
+                        </div>
+                    </div>
                 </div>
-            )}
+            </div>
 
-            <form onSubmit={submit}>
-                <label
-                    htmlFor="email"
-                    className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1"
-                >
-                    Correo electrónico
-                </label>
-                <TextInput
-                    id="email"
-                    type="email"
-                    name="email"
-                    value={data.email}
-                    placeholder="correo@ejemplo.com"
-                    className="mt-1 block w-full"
-                    isFocused={true}
-                    onChange={(e) => setData("email", e.target.value)}
-                />
-
-                <InputError message={errors.email} className="mt-2" />
-
-                <div className="mt-5 flex items-center justify-between">
-                    <Link
-                        href={route("login")}
-                        className="text-sm text-gray-600 underline hover:text-gray-900"
-                    >
-                        Volver al inicio de sesión
-                    </Link>
-
-                    <PrimaryButton disabled={processing}>
-                        Enviar código
-                    </PrimaryButton>
-                </div>
-            </form>
-        </GuestLayout>
+            <div className="absolute bottom-4 right-6 z-0 text-white/30 text-[10px] font-bold uppercase tracking-[0.2em] pointer-events-none">
+                Fotografía: {tenant?.slug === "proagro" ? "Puerto Proagro" : "Operación Logística"}
+            </div>
+        </div>
     );
 }
