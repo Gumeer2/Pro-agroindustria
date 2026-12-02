@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -26,10 +27,14 @@ class SecurityCodeMail extends Mailable
     {
         $subject = $this->purpose === 'reset'
             ? 'Código para restablecer tu contraseña - VECODE'
-            : 'Bienvenido a VECODE - Tus datos de acceso';
+            : 'Datos de acceso a VECODE';
+
+        $fromAddress = config('mail.from.address');
+        $fromName = config('mail.from.name', 'VECODE');
 
         return new Envelope(
             subject: $subject,
+            replyTo: $fromAddress ? [new Address($fromAddress, $fromName)] : [],
         );
     }
 
@@ -37,6 +42,7 @@ class SecurityCodeMail extends Mailable
     {
         return new Content(
             view: 'emails.security-code',
+            text: 'emails.security-code-text',
         );
     }
 }
