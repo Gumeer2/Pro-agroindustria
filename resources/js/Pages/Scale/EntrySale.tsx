@@ -41,7 +41,11 @@ export default function EntrySale({
     const [isLoading, setIsLoading] = useState(false);
     const [orderDetails, setOrderDetails] = useState<any>(null);
     const [showCamera, setShowCamera] = useState(false);
+    const [showPendingList, setShowPendingList] = useState(false);
+    const [scanNotice, setScanNotice] = useState<string | null>(null);
     const isSearchingRef = useRef(false);
+    const lastKeyTimeRef = useRef<number>(0);
+    const isManualTypingRef = useRef<boolean>(false);
 
     // Active Scale State
     const [scaleId, setScaleId] = useState<number>(() => {
@@ -337,8 +341,8 @@ export default function EntrySale({
                 </div>
 
                 {/* Header Section */}
-                <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100 mb-8">
-                    <div className="bg-gradient-to-r from-blue-800 to-blue-900 px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="bg-white rounded-2xl shadow-xl overflow-visible border border-gray-100 mb-8">
+                    <div className="bg-gradient-to-r from-blue-800 to-blue-900 px-8 py-6 rounded-t-2xl flex flex-col md:flex-row items-center justify-between gap-4">
                         <div className="flex items-center">
                             <div className="p-3 bg-blue-700/50 rounded-xl mr-4 shadow-inner backdrop-blur-sm">
                                 <Scale className="w-8 h-8 text-white" />
@@ -361,12 +365,12 @@ export default function EntrySale({
                         />
                     </div>
 
-                    {/* Search Section */}
-                    <div className="p-6 bg-white border-b border-gray-100">
-                        <div className="flex flex-col md:flex-row gap-4 items-center">
+                    {/* Search Section (Scan-only) */}
+                    <div className="p-6 bg-white border-b border-gray-100 rounded-b-2xl space-y-4">
+                        <div className="flex flex-col md:flex-row gap-4 items-start">
                             <div className="flex-1 w-full max-w-2xl">
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Buscar por Folio de Orden (OE)
+                                    Escanear Folio de Orden (OE)
                                 </label>
                                 <div className="flex gap-2">
                                     {/* Camera Toggle */}
@@ -386,46 +390,104 @@ export default function EntrySale({
                                     <div className="relative flex-1">
                                         <input
                                             type="text"
-                                            list="pending-oes"
                                             value={folioQuery}
+                                            autoComplete="off"
+                                            onFocus={() => setShowPendingList(true)}
+                                            onBlur={() => setTimeout(() => setShowPendingList(false), 180)}
+                                            onPaste={(e) => {
+                                                e.preventDefault();
+                                                setScanNotice("No se permite pegar ni escribir manualmente. Utilice el escáner o la cámara QR.");
+                                            }}
                                             onChange={(e) => {
-                                                const val = normalizeFolio(e.target.value);
-                                                setFolioQuery(val);
-                                                // Automatic search if selected from list
-                                                if (pending_shipment_orders.some(oe => oe.folio.toUpperCase() === val.toUpperCase())) {
-                                                    searchOrder(val);
+                                                const now = Date.now();
+                                                const raw = e.target.value;
+                                                if (raw.length <= 1) {
+                                                    isManualTypingRef.current = false;
+                                                    lastKeyTimeRef.current = now;
+                                                    setFolioQuery(normalizeFolio(raw));
+                                                    setScanNotice(null);
+                                                    return;
                                                 }
+                                                const delta = now - lastKeyTimeRef.current;
+                                                lastKeyTimeRef.current = now;
+                                                if (delta > 85) {
+                                                    isManualTypingRef.current = true;
+                                                    setFolioQuery("");
+                                                    setScanNotice("Solo se permite escanear la OE con lector o cámara QR (no escritura manual).");
+                                                    return;
+                                                }
+                                                setFolioQuery(normalizeFolio(raw));
                                             }}
                                             onKeyDown={(e) => {
                                                 if (e.key === "Enter") {
                                                     e.preventDefault();
+                                                    if (isManualTypingRef.current || !folioQuery.trim() || folioQuery.trim().length < 4) {
+                                                        setFolioQuery("");
+                                                        setScanNotice("Solo se permite escanear la OE con lector o cámara QR.");
+                                                        return;
+                                                    }
+                                                    setScanNotice(null);
+                                                    setShowPendingList(false);
                                                     searchOrder();
+                                                } else if (e.key === "Backspace" || e.key === "Delete") {
+                                                    e.preventDefault();
+                                                    setFolioQuery("");
+                                                    isManualTypingRef.current = false;
                                                 }
                                             }}
-                                            className="block w-full rounded-lg border-gray-300 pl-10 focus:border-blue-500 focus:ring-blue-500 font-mono text-lg"
+                                            className="block w-full rounded-lg border-gray-300 pl-10 pr-10 focus:border-blue-500 focus:ring-blue-500 font-mono text-lg"
                                             placeholder="Ej: 00123"
                                             autoFocus
                                         />
-                                        <datalist id="pending-oes">
-                                            {pending_shipment_orders.map((oe) => (
-                                                 <option key={oe.id} value={oe.folio} />
-                                            ))}
-                                        </datalist>
                                         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                                             <Search
                                                 className="h-5 w-5 text-gray-400"
                                                 aria-hidden="true"
                                             />
                                         </div>
+                                        <button
+                                            type="button"
+                                            onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                setShowPendingList((prev) => !prev);
+                                            }}
+                                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-700 hover:text-blue-600 cursor-pointer"
+                                            title="Ver folios pendientes (solo informativo)"
+                                        >
+                                            <span className="text-xs">▼</span>
+                                        </button>
+
+                                        {showPendingList && (
+                                            <div
+                                                onMouseDown={(e) => e.preventDefault()}
+                                                className="absolute left-4 top-full mt-2 z-30 min-w-[220px] max-w-xs bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 select-none"
+                                            >
+                                                <div className="absolute -top-1.5 left-8 w-3 h-3 bg-white border-l border-t border-gray-200 rotate-45" />
+                                                <div className="relative z-10 max-h-48 overflow-y-auto">
+                                                    {pending_shipment_orders.length > 0 ? (
+                                                        pending_shipment_orders.map((oe) => (
+                                                            <div
+                                                                key={oe.id}
+                                                                className="px-4 py-2 text-sm font-semibold text-gray-800 cursor-default"
+                                                            >
+                                                                {oe.folio}
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <div className="px-4 py-2 text-xs text-gray-400 italic">
+                                                            Sin órdenes pendientes de Tara
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
-                                    <PrimaryButton
-                                        onClick={() => searchOrder()}
-                                        disabled={isLoading}
-                                        className="bg-blue-600 hover:bg-blue-700 h-full px-6"
-                                    >
-                                        {isLoading ? "..." : "Buscar Orden"}
-                                    </PrimaryButton>
                                 </div>
+                                {scanNotice && (
+                                    <p className="mt-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                                        {scanNotice}
+                                    </p>
+                                )}
                             </div>
                         </div>
 
