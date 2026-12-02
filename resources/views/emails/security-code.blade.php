@@ -2,63 +2,61 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>{{ $purpose === 'reset' ? 'Código de Seguridad' : 'Datos de Acceso' }}</title>
+    <title>{{ $purpose === 'reset' ? 'Código de seguridad - VECODE' : 'Datos de acceso - VECODE' }}</title>
 </head>
-<body style="font-family: Arial, Helvetica, sans-serif; background-color: #f3f4f6; margin: 0; padding: 24px;">
-    <div style="max-width: 520px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 32px; border: 1px solid #e5e7eb;">
-        <h2 style="margin: 0 0 12px 0; color: #1e293b; font-size: 20px;">
-            {{ $purpose === 'reset' ? 'Restablecer Contraseña' : 'Bienvenido a VECODE' }}
-        </h2>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #334155;">
+    <div style="max-width: 520px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; padding: 28px; border: 1px solid #e2e8f0;">
+        <p style="margin: 0 0 16px 0; font-size: 16px; font-weight: 600; color: #0f172a;">
+            {{ $purpose === 'reset' ? 'Restablecimiento de contraseña - VECODE' : 'Bienvenido a VECODE' }}
+        </p>
 
-        <p style="margin: 0 0 16px 0; color: #475569; font-size: 14px; line-height: 1.5;">
+        <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.6;">
             Hola{{ $userName ? ' ' . $userName : '' }},
         </p>
 
         @if ($purpose !== 'reset')
-            <p style="margin: 0 0 14px 0; color: #475569; font-size: 14px; line-height: 1.5;">
-                Tu cuenta ha sido dada de alta en <strong>VECODE</strong>. Aquí tienes tus datos para iniciar sesión:
+            <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6;">
+                Se ha habilitado tu cuenta en VECODE. A continuación tienes tus datos de ingreso:
             </p>
 
-            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin: 0 0 20px 0; font-size: 14px; color: #1e293b;">
+            <div style="background-color: #f1f5f9; border-radius: 6px; padding: 14px 16px; margin: 0 0 18px 0; font-size: 14px; line-height: 1.7; color: #1e293b;">
                 @if ($loginUrl)
-                    <div style="margin-bottom: 10px;">
-                        <strong>Liga de acceso:</strong><br>
-                        <a href="{{ $loginUrl }}" style="color: #1d4ed8; word-break: break-all;">{{ $loginUrl }}</a>
-                    </div>
+                    <div><strong>Acceso:</strong> <a href="{{ $loginUrl }}" style="color: #2563eb; text-decoration: underline;">{{ $loginUrl }}</a></div>
                 @endif
                 @if ($username)
-                    <div style="margin-bottom: 6px;">
-                        <strong>Usuario:</strong> {{ $username }}
-                    </div>
+                    <div><strong>Usuario:</strong> {{ $username }}</div>
                 @endif
                 @if ($plainPassword)
-                    <div>
-                        <strong>Contraseña:</strong> {{ $plainPassword }}
-                    </div>
+                    <div><strong>Clave temporal:</strong> {{ $plainPassword }}</div>
                 @endif
             </div>
 
-            <p style="margin: 0; color: #64748b; font-size: 12px;">
-                Si olvidas tu contraseña, podrás restablecerla desde la liga de acceso usando la opción <strong>¿Olvidaste tu contraseña?</strong>.
+            <p style="margin: 0; font-size: 13px; color: #64748b; line-height: 1.5;">
+                Te recomendamos actualizar tu clave al ingresar o mediante la opción "¿Olvidaste tu contraseña?" en la pantalla de acceso.
             </p>
         @else
-            <p style="margin: 0 0 20px 0; color: #475569; font-size: 14px; line-height: 1.5;">
-                Recibimos una solicitud para cambiar tu contraseña en <strong>VECODE</strong>. Ingresa el siguiente código de 6 dígitos para continuar:
+            <p style="margin: 0 0 18px 0; font-size: 14px; line-height: 1.6;">
+                Usa el siguiente código de 6 dígitos para completar el cambio de contraseña en VECODE:
             </p>
 
-            <div style="text-align: center; margin: 24px 0;">
-                <span style="display: inline-block; font-size: 30px; font-weight: bold; letter-spacing: 8px; color: #1d4ed8; background-color: #eff6ff; padding: 14px 28px; border-radius: 10px; border: 1px solid #bfdbfe;">
+            <div style="text-align: center; margin: 20px 0;">
+                <span style="display: inline-block; font-size: 26px; font-weight: 700; letter-spacing: 6px; color: #1e40af; background-color: #eff6ff; padding: 12px 24px; border-radius: 6px; border: 1px solid #bfdbfe;">
                     {{ $code }}
                 </span>
             </div>
 
-            <p style="margin: 0 0 8px 0; color: #64748b; font-size: 12px;">
-                Este código expirará en 15 minutos.
+            <p style="margin: 0 0 8px 0; font-size: 12px; color: #64748b;">
+                Vigencia del código: 15 minutos.
             </p>
-            <p style="margin: 0; color: #94a3b8; font-size: 12px;">
-                Si no solicitaste este código, puedes ignorar este mensaje de forma segura.
+            <p style="margin: 0; font-size: 12px; color: #94a3b8;">
+                Si no solicitaste este cambio, puedes ignorar este correo.
             </p>
         @endif
+
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 22px 0 14px 0;">
+        <p style="margin: 0; font-size: 11px; color: #94a3b8;">
+            VECODE · Sistema Integral de Logística
+        </p>
     </div>
 </body>
 </html>

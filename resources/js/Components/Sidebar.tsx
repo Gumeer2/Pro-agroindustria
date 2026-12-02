@@ -49,7 +49,7 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
         { name: 'APT', href: route('apt.index'), icon: Box, permission: 'view apt', module: 'apt', color: 'text-purple-400' },
         { name: 'Producción', href: route('production.index'), icon: Factory, role: ['Admin', 'Bascula', 'Báscula', 'Documentador'], module: 'production', color: 'text-amber-400' },
         { name: 'Calidad', href: route('quality.index'), icon: ShieldCheck, permission: 'view quality', role: ['Admin', 'Calidad', 'Quality'], module: 'quality', color: 'text-teal-400' },
-        { name: 'Clientes', href: route('clients.index'), icon: Building2, permission: 'view commercialization', role: ['Admin', 'Clientes'], module: 'clients', color: 'text-rose-400' },
+        { name: 'Clientes', href: route('clients.index'), icon: Building2, role: ['Admin', 'Clientes'], module: 'clients', color: 'text-rose-400' },
         { name: 'Estibadores', href: route('apt.estibadores'), icon: Layers, permission: 'view estibadores', role: ['Admin', 'admin', 'Estibadores', 'estibadores', 'Estibador', 'estibador'], module: 'estibadores', color: 'text-emerald-400' },
         { name: 'Administración', href: route('admin.users.index'), icon: Users, role: 'Admin', module: 'admin', color: 'text-green-400' },
     ];
