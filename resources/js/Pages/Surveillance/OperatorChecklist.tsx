@@ -307,6 +307,67 @@ async function preprocessImageForPlateOcr(
     });
 }
 
+function toSctLetter(ch: string): string {
+    const map: Record<string, string> = {
+        "0": "D",
+        "8": "B",
+        "1": "L",
+        "5": "S",
+        "2": "Z",
+        "6": "G",
+        "4": "A",
+        I: "L",
+        O: "D",
+        Q: "G",
+    };
+    return map[ch] || ch;
+}
+
+function toSctDigit(ch: string): string {
+    const map: Record<string, string> = {
+        O: "0",
+        D: "0",
+        Q: "0",
+        U: "0",
+        B: "8",
+        Z: "2",
+        S: "5",
+        G: "6",
+        I: "1",
+        L: "1",
+        A: "4",
+        T: "7",
+    };
+    return map[ch] || ch;
+}
+
+function applyMexicanPlateRules(plate: string): string {
+    const parts = plate.split("-").filter(Boolean);
+    if (parts.length !== 3) {
+        return plate;
+    }
+
+    let [p1, p2, p3] = parts;
+
+    // Trim stray border character if OCR added 1 extra char to a 2-4-1 truck plate
+    if (p1.length === 3 && p2.length === 4 && p3.length === 1) {
+        p1 = p1.slice(1);
+    }
+
+    const isAuto = p1.length === 3 && p2.length === 3 && p3.length === 1; // LLL-NNN-L
+    const isTruck = p1.length === 2 && p2.length === 4 && p3.length === 1; // LL-NNNN-L
+    const isMoto = (p1.length === 1 || p1.length === 2) && p2.length === 3 && p3.length === 1; // L-NNN-L / LL-NNN-L
+
+    if (isAuto || isTruck || isMoto) {
+        p1 = p1.split("").map(toSctLetter).join("");
+        p2 = p2.split("").map(toSctDigit).join("");
+        p3 = p3.split("").map(toSctLetter).join("");
+        return `${p1}-${p2}-${p3}`;
+    }
+
+    return plate;
+}
+
 function extractPlateText(rawText: string): string {
     const normalized = rawText
         .toUpperCase()
@@ -314,7 +375,7 @@ function extractPlateText(rawText: string): string {
         .replace(/\s*-\s*/g, "-")
         .replace(/[^A-Z0-9\-\s]/g, " ");
 
-    // 1. Prioritize hyphenated plate patterns (e.g. XK-8230-B, 82-AA-3B, AE-6363)
+    // 1. Prioritize hyphenated plate patterns (e.g. XK-8230-B, LLL-NNN-L, LL-NNNN-L)
     const hyphenMatches = normalized.match(/[A-Z0-9]{1,5}(?:-[A-Z0-9]{1,5}){1,2}/g) || [];
     const validHyphenMatches = hyphenMatches
         .map((m) => m.replace(/^-+|-+$/g, ""))
@@ -335,7 +396,7 @@ function extractPlateText(rawText: string): string {
         });
 
     if (validHyphenMatches.length > 0) {
-        return validHyphenMatches[0];
+        return applyMexicanPlateRules(validHyphenMatches[0]);
     }
 
     // 2. Fallback only if no hyphenated plate was detected
