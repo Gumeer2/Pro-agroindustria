@@ -1828,6 +1828,7 @@ class SurveillanceController extends Controller
         }
 
         $code = preg_replace('/^QR\s*[:#-]?\s*/i', '', $raw);
+        $code = str_replace(["'", "’", "´", "`", "—", "–"], "-", $code);
 
         // Find ShipmentOrder: búsqueda estrictamente exacta por folio completo o ID
         $order = ShipmentOrder::where('folio', $code)
