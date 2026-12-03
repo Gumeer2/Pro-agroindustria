@@ -179,10 +179,10 @@ async function preprocessImageForPlateOcr(
                     rowEnergy[y] = energy / Math.max(1, rawW);
                 }
 
-                // Auto-crop vertical band of interest if image has tall margins
+                // Auto-crop vertical band of interest only when image has tall uncropped margins
                 let roiY = 0;
                 let roiH = rawH;
-                if (rawH > 60 && rawH / Math.max(1, rawW) > 0.35) {
+                if (rawH > 60 && rawH / Math.max(1, rawW) > 0.65) {
                     let maxEnergy = 0;
                     for (let y = 0; y < rawH; y++) {
                         if (rowEnergy[y] > maxEnergy) maxEnergy = rowEnergy[y];
@@ -202,8 +202,8 @@ async function preprocessImageForPlateOcr(
                     }
                 }
 
-                const roiX = rawW > 80 ? Math.round(rawW * 0.02) : 0;
-                const roiW = rawW - roiX * 2;
+                const roiX = 0;
+                const roiW = rawW;
 
                 // Step 2: Contrast stretching (2nd-98th percentile) to handle low light & glare
                 const hist = new Int32Array(256);
@@ -375,10 +375,10 @@ function extractPlateText(rawText: string): string {
         .replace(/\s*-\s*/g, "-")
         .replace(/[^A-Z0-9\-\s]/g, " ");
 
-    // 1. Prioritize hyphenated plate patterns (e.g. XK-8230-B, LLL-NNN-L, LL-NNNN-L)
-    const hyphenMatches = normalized.match(/[A-Z0-9]{1,5}(?:-[A-Z0-9]{1,5}){1,2}/g) || [];
-    const validHyphenMatches = hyphenMatches
-        .map((m) => m.replace(/^-+|-+$/g, ""))
+    // 1. Prioritize hyphenated or space-separated plate patterns (e.g. XK-8230-B or XK 8230 B)
+    const sepMatches = normalized.match(/[A-Z0-9]{1,5}(?:[\s-]+[A-Z0-9]{1,5}){1,2}/g) || [];
+    const validSepMatches = sepMatches
+        .map((m) => m.trim().replace(/\s+/g, "-").replace(/^-+|-+$/g, ""))
         .filter((m) => {
             const noHyphens = m.replace(/-/g, "");
             return (
@@ -395,17 +395,26 @@ function extractPlateText(rawText: string): string {
             return b.length - a.length;
         });
 
-    if (validHyphenMatches.length > 0) {
-        return applyMexicanPlateRules(validHyphenMatches[0]);
+    if (validSepMatches.length > 0) {
+        return applyMexicanPlateRules(validSepMatches[0]);
     }
 
-    // 2. Fallback only if no hyphenated plate was detected
+    // 2. Fallback if OCR missed all hyphens/spaces
     const cleaned = normalized
         .split(/\s+/)
         .map((t) => t.replace(/^-+|-+$/g, ""))
         .filter((t) => t.length >= 5 && t.length <= 9 && /[A-Z]/.test(t) && /[0-9]/.test(t));
 
-    return cleaned.length > 0 ? cleaned[0] : "";
+    if (cleaned.length > 0) {
+        return cleaned[0];
+    }
+
+    const compact = normalized.replace(/[^A-Z0-9]/g, "");
+    if (compact.length >= 5 && compact.length <= 8 && /[A-Z]/.test(compact) && /[0-9]/.test(compact)) {
+        return compact;
+    }
+
+    return "";
 }
 
 export default function OperatorChecklist({
