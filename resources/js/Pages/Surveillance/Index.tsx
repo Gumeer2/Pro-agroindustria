@@ -74,6 +74,21 @@ export default function Index({
             badgeText: `${vetoed_count} Vetado${vetoed_count === 1 ? "" : "s"}`,
             badgeColor: vetoed_count > 0 ? "bg-red-100 text-red-800 border-red-200" : "bg-slate-100 text-slate-700 border-slate-200",
         },
+        {
+            title: "Checklist Pre-Entrada",
+            subtitle: "Alta Previa y Placas OCR",
+            description:
+                "Registro previo de operadores nuevos con captura fotográfica de placas a texto y validación de QR antes del alta oficial.",
+            icon: ShieldCheck,
+            href: route("surveillance.pre-checklist.index"),
+            gradient: "from-emerald-600 to-teal-600",
+            bgLight: "bg-emerald-50/70 hover:bg-emerald-50",
+            borderColor: "border-emerald-100 hover:border-emerald-400",
+            shadowColor: "hover:shadow-emerald-500/10",
+            iconBg: "bg-emerald-600 text-white shadow-lg shadow-emerald-200",
+            badgeText: "Módulo Aparte",
+            badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
+        },
     ];
 
     const modules = isCasetaOnly

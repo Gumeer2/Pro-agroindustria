@@ -133,6 +133,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/surveillance/operators/{id}/veto', [\App\Http\Controllers\SurveillanceController::class , 'vetoOperator'])->name('surveillance.operators.veto');
         Route::post('/surveillance/operators/{id}/unveto', [\App\Http\Controllers\SurveillanceController::class , 'unvetoOperator'])->name('surveillance.operators.unveto');
 
+        // Standalone Pre-Entry Operator Checklist Module
+        Route::get('/surveillance/pre-checklist', [\App\Http\Controllers\OperatorPreChecklistController::class, 'index'])->name('surveillance.pre-checklist.index');
+        Route::post('/surveillance/pre-checklist', [\App\Http\Controllers\OperatorPreChecklistController::class, 'store'])->name('surveillance.pre-checklist.store');
+        Route::post('/surveillance/pre-checklist/{id}/verify', [\App\Http\Controllers\OperatorPreChecklistController::class, 'verifyDocumentation'])->name('surveillance.pre-checklist.verify');
+        Route::post('/surveillance/pre-checklist/{id}/promote', [\App\Http\Controllers\OperatorPreChecklistController::class, 'promoteToOfficial'])->name('surveillance.pre-checklist.promote');
+        Route::delete('/surveillance/pre-checklist/{id}', [\App\Http\Controllers\OperatorPreChecklistController::class, 'destroy'])->name('surveillance.pre-checklist.destroy');
+
         // Scale Module
         Route::get('/scale/entry-mp', [\App\Http\Controllers\WeightTicketController::class , 'createEntry'])->name('scale.entry-mp');
         Route::get('/scale/entry-sale', [\App\Http\Controllers\WeightTicketController::class , 'createEntrySale'])->name('scale.entry-sale');
