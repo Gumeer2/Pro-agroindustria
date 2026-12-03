@@ -245,7 +245,7 @@ async function preprocessImageForPlateOcr(
                     }
                 }
 
-                // Step 3: 3x3 Sharpen convolution (60% blend) to crisp character edges
+                // Step 3: Gentle 3x3 Sharpen convolution (25% blend) so edges crisp without amplifying scratches
                 const sharpened = new Uint8ClampedArray(roiW * roiH);
                 for (let y = 0; y < roiH; y++) {
                     for (let x = 0; x < roiW; x++) {
@@ -261,7 +261,7 @@ async function preprocessImageForPlateOcr(
                             stretched[idx + 1] -
                             stretched[idx - roiW] -
                             stretched[idx + roiW];
-                        const blended = center * 0.4 + lap * 0.6;
+                        const blended = center * 0.75 + lap * 0.25;
                         sharpened[idx] = Math.min(255, Math.max(0, Math.round(blended)));
                     }
                 }
@@ -536,13 +536,20 @@ export default function OperatorChecklist({
                     tessedit_pageseg_mode: "7",
                 });
                 const resSoft = await worker.recognize(soft);
-                detected = extractPlateText(resSoft?.data?.text || "");
+                const softCandidate = extractPlateText(resSoft?.data?.text || "");
+                const softConf = resSoft?.data?.confidence ?? 0;
+                detected = softCandidate;
 
-                // Pass 2: Binary threshold if Pass 1 didn't find a full hyphenated plate (handles watermarked plates)
-                if (!detected || !detected.includes("-")) {
+                // Pass 2: Binary threshold if Pass 1 didn't find a hyphenated plate or has low confidence
+                if (!softCandidate || !softCandidate.includes("-") || softConf < 80) {
                     const resBinLine = await worker.recognize(binary);
                     const binCandidate = extractPlateText(resBinLine?.data?.text || "");
-                    if (binCandidate && (binCandidate.includes("-") || !detected)) {
+                    const binConf = resBinLine?.data?.confidence ?? 0;
+                    if (
+                        binCandidate &&
+                        binCandidate.includes("-") &&
+                        (!softCandidate || !softCandidate.includes("-") || binConf > softConf)
+                    ) {
                         detected = binCandidate;
                     }
                 }
@@ -569,29 +576,12 @@ export default function OperatorChecklist({
                     position: "top-end",
                     icon: "success",
                     title: `Placa detectada: ${detected}`,
-                    text: "Puedes corregirla manualmente si hace falta.",
                     showConfirmButton: false,
-                    timer: 2800,
-                });
-            } else {
-                Swal.fire({
-                    toast: true,
-                    position: "top-end",
-                    icon: "info",
-                    title: "Foto guardada; escribe la placa manualmente",
-                    showConfirmButton: false,
-                    timer: 2800,
+                    timer: 2500,
                 });
             }
         } catch {
-            Swal.fire({
-                toast: true,
-                position: "top-end",
-                icon: "warning",
-                title: "Foto adjuntada (OCR no disponible, captura la placa manual)",
-                showConfirmButton: false,
-                timer: 3000,
-            });
+            // Silently ignore OCR errors; user can retake photo
         } finally {
             setOcrLoadingField(null);
         }
