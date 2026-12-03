@@ -105,6 +105,37 @@ async function loadTesseract(): Promise<any> {
     return window.Tesseract;
 }
 
+function computeOtsuThreshold(grayValues: Uint8ClampedArray): number {
+    const hist = new Int32Array(256);
+    for (let i = 0; i < grayValues.length; i++) {
+        hist[grayValues[i]]++;
+    }
+    const total = grayValues.length;
+    let sum = 0;
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+
+    let sumB = 0;
+    let wB = 0;
+    let maxVar = 0;
+    let threshold = 135;
+
+    for (let t = 0; t < 256; t++) {
+        wB += hist[t];
+        if (wB === 0) continue;
+        const wF = total - wB;
+        if (wF === 0) break;
+        sumB += t * hist[t];
+        const mB = sumB / wB;
+        const mF = (sum - sumB) / wF;
+        const betweenVar = wB * wF * (mB - mF) * (mB - mF);
+        if (betweenVar > maxVar) {
+            maxVar = betweenVar;
+            threshold = t;
+        }
+    }
+    return threshold;
+}
+
 async function preprocessImageForPlateOcr(
     file: File
 ): Promise<{ soft: string; binary: string }> {
@@ -115,39 +146,151 @@ async function preprocessImageForPlateOcr(
             img.onload = () => {
                 const maxWidth = 1200;
                 const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-                const drawW = Math.round(img.width * scale);
-                const drawH = Math.round(img.height * scale);
+                const rawW = Math.round(img.width * scale);
+                const rawH = Math.round(img.height * scale);
+
+                // Step 1: Draw scaled image to detect ROI (area of interest with highest horizontal edge density)
+                const srcCanvas = document.createElement("canvas");
+                srcCanvas.width = rawW;
+                srcCanvas.height = rawH;
+                const srcCtx = srcCanvas.getContext("2d");
+                if (!srcCtx) {
+                    const fallback = reader.result as string;
+                    resolve({ soft: fallback, binary: fallback });
+                    return;
+                }
+                srcCtx.drawImage(img, 0, 0, rawW, rawH);
+                const srcData = srcCtx.getImageData(0, 0, rawW, rawH).data;
+
+                const rowEnergy = new Float32Array(rawH);
+                const lum = new Uint8ClampedArray(rawW * rawH);
+                for (let y = 0; y < rawH; y++) {
+                    let energy = 0;
+                    for (let x = 0; x < rawW; x++) {
+                        const idx = (y * rawW + x) * 4;
+                        const g = Math.round(
+                            0.299 * srcData[idx] + 0.587 * srcData[idx + 1] + 0.114 * srcData[idx + 2]
+                        );
+                        lum[y * rawW + x] = g;
+                        if (x > 0) {
+                            energy += Math.abs(g - lum[y * rawW + x - 1]);
+                        }
+                    }
+                    rowEnergy[y] = energy / Math.max(1, rawW);
+                }
+
+                // Auto-crop vertical band of interest if image has tall margins
+                let roiY = 0;
+                let roiH = rawH;
+                if (rawH > 60 && rawH / Math.max(1, rawW) > 0.35) {
+                    let maxEnergy = 0;
+                    for (let y = 0; y < rawH; y++) {
+                        if (rowEnergy[y] > maxEnergy) maxEnergy = rowEnergy[y];
+                    }
+                    const cutoff = maxEnergy * 0.28;
+                    let topY = 0;
+                    let botY = rawH - 1;
+                    while (topY < rawH - 1 && rowEnergy[topY] < cutoff) topY++;
+                    while (botY > topY && rowEnergy[botY] < cutoff) botY--;
+
+                    const padY = Math.round((botY - topY) * 0.12);
+                    const candY = Math.max(0, topY - padY);
+                    const candH = Math.min(rawH - candY, botY - topY + padY * 2);
+                    if (candH >= Math.max(30, rawH * 0.25)) {
+                        roiY = candY;
+                        roiH = candH;
+                    }
+                }
+
+                const roiX = rawW > 80 ? Math.round(rawW * 0.02) : 0;
+                const roiW = rawW - roiX * 2;
+
+                // Step 2: Contrast stretching (2nd-98th percentile) to handle low light & glare
+                const hist = new Int32Array(256);
+                let pixelCount = 0;
+                for (let y = roiY; y < roiY + roiH; y++) {
+                    for (let x = roiX; x < roiX + roiW; x++) {
+                        hist[lum[y * rawW + x]]++;
+                        pixelCount++;
+                    }
+                }
+                let minLum = 0;
+                let maxLum = 255;
+                let acc = 0;
+                for (let i = 0; i < 256; i++) {
+                    acc += hist[i];
+                    if (acc >= pixelCount * 0.02) {
+                        minLum = i;
+                        break;
+                    }
+                }
+                acc = 0;
+                for (let i = 255; i >= 0; i--) {
+                    acc += hist[i];
+                    if (acc >= pixelCount * 0.02) {
+                        maxLum = i;
+                        break;
+                    }
+                }
+                const lumRange = Math.max(20, maxLum - minLum);
+
+                const stretched = new Uint8ClampedArray(roiW * roiH);
+                for (let y = 0; y < roiH; y++) {
+                    for (let x = 0; x < roiW; x++) {
+                        const rawVal = lum[(roiY + y) * rawW + (roiX + x)];
+                        const norm = ((rawVal - minLum) / lumRange) * 255;
+                        // Mild contrast boost around midpoint
+                        const boosted = Math.min(255, Math.max(0, (norm - 128) * 1.2 + 128));
+                        stretched[y * roiW + x] = Math.round(boosted);
+                    }
+                }
+
+                // Step 3: 3x3 Sharpen convolution (60% blend) to crisp character edges
+                const sharpened = new Uint8ClampedArray(roiW * roiH);
+                for (let y = 0; y < roiH; y++) {
+                    for (let x = 0; x < roiW; x++) {
+                        const idx = y * roiW + x;
+                        if (x === 0 || y === 0 || x === roiW - 1 || y === roiH - 1) {
+                            sharpened[idx] = stretched[idx];
+                            continue;
+                        }
+                        const center = stretched[idx];
+                        const lap =
+                            5 * center -
+                            stretched[idx - 1] -
+                            stretched[idx + 1] -
+                            stretched[idx - roiW] -
+                            stretched[idx + roiW];
+                        const blended = center * 0.4 + lap * 0.6;
+                        sharpened[idx] = Math.min(255, Math.max(0, Math.round(blended)));
+                    }
+                }
+
+                const otsu = computeOtsuThreshold(sharpened);
                 const pad = 30;
 
                 const makeCanvas = (mode: "soft" | "binary") => {
                     const canvas = document.createElement("canvas");
-                    canvas.width = drawW + pad * 2;
-                    canvas.height = drawH + pad * 2;
+                    canvas.width = roiW + pad * 2;
+                    canvas.height = roiH + pad * 2;
                     const ctx = canvas.getContext("2d");
                     if (!ctx) return reader.result as string;
 
                     ctx.fillStyle = "#FFFFFF";
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    ctx.drawImage(img, pad, pad, drawW, drawH);
 
-                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                    const data = imageData.data;
-                    const contrast = 1.3;
-                    const intercept = 128 * (1 - contrast);
-
-                    for (let i = 0; i < data.length; i += 4) {
-                        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                    const outImg = ctx.createImageData(roiW, roiH);
+                    const outData = outImg.data;
+                    for (let i = 0; i < sharpened.length; i++) {
                         const val =
-                            mode === "binary"
-                                ? gray < 145
-                                    ? 0
-                                    : 255
-                                : Math.min(255, Math.max(0, gray * contrast + intercept));
-                        data[i] = val;
-                        data[i + 1] = val;
-                        data[i + 2] = val;
+                            mode === "binary" ? (sharpened[i] < otsu ? 0 : 255) : sharpened[i];
+                        const p = i * 4;
+                        outData[p] = val;
+                        outData[p + 1] = val;
+                        outData[p + 2] = val;
+                        outData[p + 3] = 255;
                     }
-                    ctx.putImageData(imageData, 0, 0);
+                    ctx.putImageData(outImg, pad, pad);
                     return canvas.toDataURL("image/png");
                 };
 
@@ -260,6 +403,7 @@ export default function OperatorChecklist({
     const [cameraField, setCameraField] = useState<"tractor" | "trailer1" | "trailer2" | null>(null);
     const [cameraError, setCameraError] = useState<string | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
+    const guideRef = useRef<HTMLDivElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
 
     const tractorInputRef = useRef<HTMLInputElement>(null);
@@ -318,13 +462,38 @@ export default function OperatorChecklist({
     const captureFromCamera = () => {
         if (!videoRef.current || !cameraField) return;
         const video = videoRef.current;
+        const vw = video.videoWidth || 1280;
+        const vh = video.videoHeight || 720;
+
+        let sx = 0;
+        let sy = 0;
+        let sw = vw;
+        let sh = vh;
+
+        if (guideRef.current) {
+            const videoRect = video.getBoundingClientRect();
+            const guideRect = guideRef.current.getBoundingClientRect();
+            if (videoRect.width > 0 && videoRect.height > 0) {
+                const scale = Math.max(videoRect.width / vw, videoRect.height / vh);
+                const renderedW = vw * scale;
+                const renderedH = vh * scale;
+                const offsetX = (renderedW - videoRect.width) / 2;
+                const offsetY = (renderedH - videoRect.height) / 2;
+
+                sx = Math.max(0, Math.round(((guideRect.left - videoRect.left) + offsetX) / scale));
+                sy = Math.max(0, Math.round(((guideRect.top - videoRect.top) + offsetY) / scale));
+                sw = Math.min(vw - sx, Math.round(guideRect.width / scale));
+                sh = Math.min(vh - sy, Math.round(guideRect.height / scale));
+            }
+        }
+
         const canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth || 1280;
-        canvas.height = video.videoHeight || 720;
+        canvas.width = Math.max(1, sw);
+        canvas.height = Math.max(1, sh);
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
         const targetField = cameraField;
 
         canvas.toBlob(
@@ -1166,7 +1335,10 @@ export default function OperatorChecklist({
                                         muted
                                         className="w-full h-full object-cover"
                                     />
-                                    <div className="pointer-events-none absolute inset-x-10 inset-y-12 border-2 border-dashed border-emerald-400/90 rounded-xl flex items-end justify-center pb-1.5">
+                                    <div
+                                        ref={guideRef}
+                                        className="pointer-events-none absolute inset-x-10 inset-y-12 border-2 border-dashed border-emerald-400/90 rounded-xl flex items-end justify-center pb-1.5"
+                                    >
                                         <span className="bg-black/60 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded">
                                             Centra la placa aquí
                                         </span>
