@@ -254,10 +254,9 @@ export default function Create({
         // Also support "OP?EXIT" which can happen with bad keyboard layouts on scanners (US vs ES)
         let cleanText = cleanRaw;
 
-        // Remove "OP_EXIT" prefix (or "OP?EXIT" / "OP'EXIT") and handle pipes
+        // Remove "OP_EXIT" prefix (any separator symbol from US/ES keyboard layouts) and handle pipes
         if (cleanText.toUpperCase().startsWith("OP")) {
-            // Replace "OP_EXIT", "OP?EXIT", "OP'EXIT", etc. with empty string
-            cleanText = cleanText.replace(/^OP[_\?'\-]EXIT\s*/i, "");
+            cleanText = cleanText.replace(/^OP[^A-Z0-9]*EXIT\s*/i, "");
         }
 
         // 2. If it contains pipes, take the first part
@@ -469,13 +468,14 @@ export default function Create({
         }
     };
 
-    // Handle physical scanner input (Enter key)
+    // Handle physical scanner input (Enter or Tab key, reading directly from DOM value to avoid React state lag)
     const handleQrInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (qrInput && qrInput.trim()) {
-                handleQrScan(qrInput);
+        if (e.key === "Enter" || e.key === "Tab") {
+            const currentVal = e.currentTarget.value.trim();
+            if (currentVal) {
+                e.preventDefault();
+                e.stopPropagation();
+                handleQrScan(currentVal);
             }
         }
     };
