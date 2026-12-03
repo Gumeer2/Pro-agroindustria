@@ -159,7 +159,7 @@ class DashboardController extends Controller
         if ($request->user() && !$request->user()->hasRole('Admin') && !$request->user()->hasRole('Bascula') && !$request->user()->hasRole('Báscula') && !$request->user()->hasRole('Documentador')) {
             $u = $request->user();
             if ($u->hasRole('Vigilancia Caseta') && !$u->hasRole('Vigilancia Supervisor')) {
-                return redirect()->route('surveillance.access.index');
+                return redirect()->route('surveillance.index');
             }
             if ($u->hasRole('Vigilancia Supervisor')) {
                 return redirect()->route('surveillance.index');

@@ -51,6 +51,7 @@ const TicketCopy: React.FC<{
     isLast?: boolean;
 }> = ({ ticket, copyName, isLast }) => {
     const isVessel = ticket.is_vessel;
+    const isCancelled = ticket.status === "cancelled";
     const { props } = usePage<any>();
     const tenant = props.tenant;
 
@@ -231,7 +232,7 @@ const TicketCopy: React.FC<{
                             </div>
                         </div>
 
-                        {ticket.net_weight > 0 ? (
+                        {ticket.net_weight > 0 && !isCancelled ? (
                             <div className="space-y-2 mt-1">
                                 <div className="flex justify-between items-center">
                                     <span className={`${isVessel ? "text-[10px]" : "text-[13.5px]"} font-bold text-black`}>BRUTO:</span>
@@ -251,7 +252,7 @@ const TicketCopy: React.FC<{
                             </div>
                         ) : (
                             <div className={`flex-1 flex items-center justify-center opacity-20 rotate-[-15deg] font-bold border-2 border-dashed border-gray-300 ${isVessel ? "m-1 text-[14px]" : "m-4 text-[22px]"}`}>
-                                {ticket.status === "cancelled" ? "CANCELADO" : "PENDIENTE"}
+                                {isCancelled ? "CANCELADO" : "PENDIENTE"}
                             </div>
                         )}
                         
