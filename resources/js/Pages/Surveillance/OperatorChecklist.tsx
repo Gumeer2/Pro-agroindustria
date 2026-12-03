@@ -926,11 +926,6 @@ export default function OperatorChecklist({
                         <ArrowLeft className="w-4 h-4" />
                         <span>Volver a Vigilancia</span>
                     </Link>
-
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                        <ClipboardCheck className="w-4 h-4 text-emerald-600" />
-                        <span>Módulo Independiente de Alta Previa</span>
-                    </div>
                 </div>
 
                 {/* Form Card: First-Time Operator Registration */}
@@ -943,9 +938,6 @@ export default function OperatorChecklist({
                             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">
                                 Nuevo Registro en Checklist Pre-Entrada
                             </h2>
-                            <p className="text-xs font-medium text-slate-500">
-                                Registra al operador por primera vez, toma foto de las placas para leerlas en texto y valida su QR antes del alta oficial.
-                            </p>
                         </div>
                     </div>
 
@@ -1030,54 +1022,21 @@ export default function OperatorChecklist({
                             </div>
                         </div>
 
-                        {/* Plates + Camera OCR Section */}
+                        {/* Plates Section (Manual Input) */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
                             {/* Placas Tracto */}
                             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                                 <label className="block text-xs font-black uppercase text-slate-700">
                                     Placas Tracto *
                                 </label>
-                                <div className="flex gap-2">
-                                    <input
-                                        type="text"
-                                        value={data.tractor_plate}
-                                        readOnly
-                                        placeholder="Se llena con foto..."
-                                        required
-                                        className="flex-1 rounded-xl border-slate-300 bg-slate-100 text-slate-700 text-sm font-black uppercase cursor-not-allowed focus:ring-0 focus:border-slate-300"
-                                    />
-                                    <input
-                                        ref={tractorInputRef}
-                                        type="file"
-                                        accept="image/*"
-                                        capture="environment"
-                                        className="hidden"
-                                        onChange={(e) =>
-                                            handlePlatePhoto("tractor", e.target.files?.[0] || null)
-                                        }
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => openCamera("tractor")}
-                                        disabled={ocrLoadingField === "tractor"}
-                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
-                                        title="Tomar foto y leer placa"
-                                    >
-                                        {ocrLoadingField === "tractor" ? (
-                                            <Loader2 className="w-4 h-4 animate-spin" />
-                                        ) : (
-                                            <Camera className="w-4 h-4" />
-                                        )}
-                                        <span>Foto</span>
-                                    </button>
-                                </div>
-                                {previews.tractor && (
-                                    <img
-                                        src={previews.tractor}
-                                        alt="Placa tracto"
-                                        className="h-20 w-full object-cover rounded-xl border border-slate-200"
-                                    />
-                                )}
+                                <input
+                                    type="text"
+                                    value={data.tractor_plate}
+                                    onChange={(e) => setData("tractor_plate", e.target.value)}
+                                    placeholder="Ej. XK-8230-B"
+                                    required
+                                    className="w-full rounded-xl border-slate-300 text-sm font-black uppercase focus:border-indigo-500 focus:ring-indigo-500"
+                                />
                                 {errors.tractor_plate && (
                                     <p className="text-xs text-red-600">{errors.tractor_plate}</p>
                                 )}
@@ -1088,47 +1047,14 @@ export default function OperatorChecklist({
                                 <label className="block text-xs font-black uppercase text-slate-700">
                                     Placas Remolque 1 *
                                 </label>
-                                <div className="flex gap-2">
-                                    <input
-                                        type="text"
-                                        value={data.trailer_plate_1}
-                                        readOnly
-                                        placeholder="Se llena con foto..."
-                                        required
-                                        className="flex-1 rounded-xl border-slate-300 bg-slate-100 text-slate-700 text-sm font-black uppercase cursor-not-allowed focus:ring-0 focus:border-slate-300"
-                                    />
-                                    <input
-                                        ref={trailer1InputRef}
-                                        type="file"
-                                        accept="image/*"
-                                        capture="environment"
-                                        className="hidden"
-                                        onChange={(e) =>
-                                            handlePlatePhoto("trailer1", e.target.files?.[0] || null)
-                                        }
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => openCamera("trailer1")}
-                                        disabled={ocrLoadingField === "trailer1"}
-                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
-                                        title="Tomar foto y leer placa"
-                                    >
-                                        {ocrLoadingField === "trailer1" ? (
-                                            <Loader2 className="w-4 h-4 animate-spin" />
-                                        ) : (
-                                            <Camera className="w-4 h-4" />
-                                        )}
-                                        <span>Foto</span>
-                                    </button>
-                                </div>
-                                {previews.trailer1 && (
-                                    <img
-                                        src={previews.trailer1}
-                                        alt="Placa remolque 1"
-                                        className="h-20 w-full object-cover rounded-xl border border-slate-200"
-                                    />
-                                )}
+                                <input
+                                    type="text"
+                                    value={data.trailer_plate_1}
+                                    onChange={(e) => setData("trailer_plate_1", e.target.value)}
+                                    placeholder="Ej. AE62636"
+                                    required
+                                    className="w-full rounded-xl border-slate-300 text-sm font-black uppercase focus:border-indigo-500 focus:ring-indigo-500"
+                                />
                                 {errors.trailer_plate_1 && (
                                     <p className="text-xs text-red-600">{errors.trailer_plate_1}</p>
                                 )}
@@ -1147,11 +1073,6 @@ export default function OperatorChecklist({
                                             setData("is_full", e.target.checked);
                                             if (!e.target.checked) {
                                                 setData("trailer_plate_2", "");
-                                                setData("trailer_plate_2_photo", null);
-                                                setPreviews((prev) => ({
-                                                    ...prev,
-                                                    trailer2: undefined,
-                                                }));
                                             }
                                         }}
                                         className="h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
@@ -1159,51 +1080,14 @@ export default function OperatorChecklist({
                                 </div>
 
                                 {data.is_full ? (
-                                    <>
-                                        <div className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                value={data.trailer_plate_2}
-                                                readOnly
-                                                placeholder="Se llena con foto..."
-                                                required={data.is_full}
-                                                className="flex-1 rounded-xl border-slate-300 bg-slate-100 text-slate-700 text-sm font-black uppercase cursor-not-allowed focus:ring-0 focus:border-slate-300"
-                                            />
-                                            <input
-                                                ref={trailer2InputRef}
-                                                type="file"
-                                                accept="image/*"
-                                                capture="environment"
-                                                className="hidden"
-                                                onChange={(e) =>
-                                                    handlePlatePhoto(
-                                                        "trailer2",
-                                                        e.target.files?.[0] || null
-                                                    )
-                                                }
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => openCamera("trailer2")}
-                                                disabled={ocrLoadingField === "trailer2"}
-                                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
-                                            >
-                                                {ocrLoadingField === "trailer2" ? (
-                                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                                ) : (
-                                                    <Camera className="w-4 h-4" />
-                                                )}
-                                                <span>Foto</span>
-                                            </button>
-                                        </div>
-                                        {previews.trailer2 && (
-                                            <img
-                                                src={previews.trailer2}
-                                                alt="Placa remolque 2"
-                                                className="h-20 w-full object-cover rounded-xl border border-slate-200"
-                                            />
-                                        )}
-                                    </>
+                                    <input
+                                        type="text"
+                                        value={data.trailer_plate_2}
+                                        onChange={(e) => setData("trailer_plate_2", e.target.value)}
+                                        placeholder="Placas Remolque 2"
+                                        required={data.is_full}
+                                        className="w-full rounded-xl border-slate-300 text-sm font-black uppercase focus:border-indigo-500 focus:ring-indigo-500"
+                                    />
                                 ) : (
                                     <p className="text-xs text-slate-400 italic pt-2">
                                         Marca la casilla si la unidad trae segundo remolque.
@@ -1344,105 +1228,6 @@ export default function OperatorChecklist({
                     )}
                 </div>
             </div>
-
-            {/* Live Camera Modal for Instant Plate Capture */}
-            {cameraField && (
-                <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4">
-                        <div className="flex items-center justify-between">
-                            <h3 className="text-base font-black text-slate-900 uppercase">
-                                Capturar Foto de Placa (
-                                {cameraField === "tractor"
-                                    ? "Tracto"
-                                    : cameraField === "trailer1"
-                                    ? "Remolque 1"
-                                    : "Remolque 2"}
-                                )
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={closeCamera}
-                                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        {cameraError ? (
-                            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-3">
-                                <p className="font-semibold">{cameraError}</p>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const f = cameraField;
-                                        closeCamera();
-                                        if (f === "tractor") tractorInputRef.current?.click();
-                                        if (f === "trailer1") trailer1InputRef.current?.click();
-                                        if (f === "trailer2") trailer2InputRef.current?.click();
-                                    }}
-                                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer"
-                                >
-                                    Seleccionar imagen manualmente
-                                </button>
-                            </div>
-                        ) : (
-                            <>
-                                <div className="relative rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center">
-                                    <video
-                                        ref={videoRef}
-                                        autoPlay
-                                        playsInline
-                                        muted
-                                        className="w-full h-full object-cover"
-                                    />
-                                    <div
-                                        ref={guideRef}
-                                        className="pointer-events-none absolute inset-x-10 inset-y-12 border-2 border-dashed border-emerald-400/90 rounded-xl flex items-end justify-center pb-1.5"
-                                    >
-                                        <span className="bg-black/60 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded">
-                                            Centra la placa aquí
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            const f = cameraField;
-                                            closeCamera();
-                                            if (f === "tractor") tractorInputRef.current?.click();
-                                            if (f === "trailer1") trailer1InputRef.current?.click();
-                                            if (f === "trailer2") trailer2InputRef.current?.click();
-                                        }}
-                                        className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-                                    >
-                                        Subir archivo
-                                    </button>
-
-                                    <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={closeCamera}
-                                            className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-                                        >
-                                            Cancelar
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={captureFromCamera}
-                                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-black text-white shadow-lg cursor-pointer"
-                                        >
-                                            <Camera className="w-4 h-4" />
-                                            <span>Tomar Foto y Leer</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
-            )}
 
         </DashboardLayout>
     );

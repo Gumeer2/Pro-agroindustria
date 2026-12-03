@@ -3550,9 +3550,9 @@ export default function ShipmentProcess({
                                                     <div className="mb-1 flex justify-center">
                                                         <span
                                                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
-                                                            title={`Muestras heredadas por Transpaleo desde OE ${row.transpaleo_from_folio || ''}`}
+                                                            title={`Muestras heredadas por Traspaleo desde OE ${row.transpaleo_from_folio || ''}`}
                                                         >
-                                                            Muestras por Transpaleo ({row.transpaleo_from_folio || 'OE origen'})
+                                                            Muestras por Traspaleo ({row.transpaleo_from_folio || 'OE origen'})
                                                         </span>
                                                     </div>
                                                 )}

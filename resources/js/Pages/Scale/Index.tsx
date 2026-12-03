@@ -270,7 +270,7 @@ export default function Index({
             subtitle: "Monitoreo de Carga"
         },
         {
-            name: "Transpaleo",
+            name: "Traspaleo",
             icon: ArrowLeftRight,
             color: "bg-amber-50 text-amber-600",
             hover: "hover:border-amber-500",

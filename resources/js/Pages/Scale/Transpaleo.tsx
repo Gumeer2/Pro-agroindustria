@@ -75,7 +75,7 @@ export default function Transpaleo({
         if (flash?.success) {
             Swal.fire({
                 icon: "success",
-                title: "Transpaleo Completado",
+                title: "Traspaleo Completado",
                 text: flash.success,
                 confirmButtonColor: "#4f46e5",
             });
@@ -146,7 +146,7 @@ export default function Transpaleo({
             : "";
 
         Swal.fire({
-            title: "¿Confirmar Transpaleo de Muestras?",
+            title: "¿Confirmar Traspaleo de Muestras?",
             html: `
                 <div class="text-sm text-gray-700 space-y-2 text-left">
                     <p>Se transferirán <b>${selectedSource.samples_count} muestras</b> de:</p>
@@ -162,7 +162,7 @@ export default function Transpaleo({
             showCancelButton: true,
             confirmButtonColor: "#d97706",
             cancelButtonColor: "#6b7280",
-            confirmButtonText: "Sí, realizar Transpaleo",
+            confirmButtonText: "Sí, realizar Traspaleo",
             cancelButtonText: "Cancelar",
         }).then((result) => {
             if (result.isConfirmed) {
@@ -183,8 +183,8 @@ export default function Transpaleo({
     };
 
     return (
-        <DashboardLayout user={auth.user} header="Báscula - Transpaleo (Solo Envasado)">
-            <Head title="Transpaleo - Báscula" />
+        <DashboardLayout user={auth.user} header="Báscula - Traspaleo (Solo Envasado)">
+            <Head title="Traspaleo - Báscula" />
 
             <div className="max-w-7xl mx-auto py-6 px-4 space-y-6">
                 {/* Top bar */}
@@ -199,7 +199,7 @@ export default function Transpaleo({
                         <div>
                             <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
                                 <ArrowLeftRight className="w-5 h-5 text-amber-600" />
-                                Transpaleo de Muestras (Envasado)
+                                Traspaleo de Muestras (Envasado)
                             </h1>
                         </div>
                     </div>
@@ -236,7 +236,7 @@ export default function Transpaleo({
                         <div className="divide-y divide-gray-100 max-h-[440px] overflow-y-auto">
                             {filteredSources.length === 0 ? (
                                 <div className="p-8 text-center text-xs text-gray-400">
-                                    No hay órdenes Envasado con muestreo completo disponibles para transpaleo.
+                                    No hay órdenes Envasado con muestreo completo disponibles para traspaleo.
                                 </div>
                             ) : (
                                 filteredSources.map((order) => {
@@ -414,7 +414,7 @@ export default function Transpaleo({
                             ) : (
                                 <CheckCircle2 className="w-4 h-4" />
                             )}
-                            Confirmar Transpaleo
+                            Confirmar Traspaleo
                         </button>
                     </div>
                 )}

@@ -76,9 +76,9 @@ export default function Index({
         },
         {
             title: "Checklist Pre-Entrada",
-            subtitle: "Alta Previa y Placas OCR",
+            subtitle: "Alta Previa de Operadores",
             description:
-                "Registro previo de operadores nuevos con captura fotográfica de placas a texto y validación de QR antes del alta oficial.",
+                "Registro previo de operadores nuevos y validación automática de documentación antes del alta oficial.",
             icon: ShieldCheck,
             href: route("surveillance.pre-checklist.index"),
             gradient: "from-emerald-600 to-teal-600",
@@ -86,13 +86,15 @@ export default function Index({
             borderColor: "border-emerald-100 hover:border-emerald-400",
             shadowColor: "hover:shadow-emerald-500/10",
             iconBg: "bg-emerald-600 text-white shadow-lg shadow-emerald-200",
-            badgeText: "Módulo Aparte",
-            badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
+            badgeText: "",
+            badgeColor: "",
         },
     ];
 
     const modules = isCasetaOnly
-        ? allModules.filter((m) => m.title === "Control de Accesos")
+        ? allModules.filter(
+              (m) => m.title === "Control de Accesos" || m.title === "Checklist Pre-Entrada"
+          )
         : allModules;
 
     return (
@@ -124,11 +126,13 @@ export default function Index({
                                             <item.icon className="w-8 h-8" />
                                         </div>
 
-                                        <span
-                                            className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${item.badgeColor}`}
-                                        >
-                                            {item.badgeText}
-                                        </span>
+                                        {item.badgeText && (
+                                            <span
+                                                className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${item.badgeColor}`}
+                                            >
+                                                {item.badgeText}
+                                            </span>
+                                        )}
                                     </div>
 
                                     {/* Titles & Descriptions */}
