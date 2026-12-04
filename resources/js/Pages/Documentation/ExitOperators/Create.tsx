@@ -770,6 +770,7 @@ export default function Create({
     };
 
     const handleEditOperator = (op: ClientOperatorRecord) => {
+        if ((op as any).has_active_shipment_order) return;
         clientForm.clearErrors();
         clientForm.setData({
             assignment_id: op.id,
@@ -787,6 +788,7 @@ export default function Create({
     };
 
     const handleDeleteOperator = (op: ClientOperatorRecord) => {
+        if ((op as any).has_active_shipment_order) return;
         const ovInfo = op.sales_order?.folio ? ` de la OV ${op.sales_order.folio}` : "";
         Swal.fire({
             title: '¿Eliminar operador?',
@@ -1310,24 +1312,33 @@ export default function Create({
                                                                     <span>{missingFullPartNum === 1 ? "1ra Parte" : "2da Parte"}</span>
                                                                 </button>
                                                             )}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleEditOperator(op)}
-                                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-indigo-700 hover:text-white bg-indigo-50 hover:bg-indigo-600 transition-colors shadow-xs"
-                                                                title="Editar o reprogramar operador"
-                                                            >
-                                                                <Edit3 className="w-3 h-3" />
-                                                                <span>Editar</span>
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDeleteOperator(op)}
-                                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-rose-700 hover:text-white bg-rose-50 hover:bg-rose-600 transition-colors shadow-xs"
-                                                                title="Eliminar asignación del operador"
-                                                            >
-                                                                <Trash2 className="w-3 h-3" />
-                                                                <span>Eliminar</span>
-                                                            </button>
+                                                            {!(op as any).has_active_shipment_order ? (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleEditOperator(op)}
+                                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-indigo-700 hover:text-white bg-indigo-50 hover:bg-indigo-600 transition-colors shadow-xs"
+                                                                        title="Editar o reprogramar operador"
+                                                                    >
+                                                                        <Edit3 className="w-3 h-3" />
+                                                                        <span>Editar</span>
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleDeleteOperator(op)}
+                                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-rose-700 hover:text-white bg-rose-50 hover:bg-rose-600 transition-colors shadow-xs"
+                                                                        title="Eliminar asignación del operador"
+                                                                    >
+                                                                        <Trash2 className="w-3 h-3" />
+                                                                        <span>Eliminar</span>
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 cursor-not-allowed" title={`Con Orden de Embarque activa (${(op as any).active_shipment_order_folio || "OE"})`}>
+                                                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                                                    <span>Con OE</span>
+                                                                </span>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>

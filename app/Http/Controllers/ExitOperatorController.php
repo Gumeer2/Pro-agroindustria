@@ -320,6 +320,18 @@ class ExitOperatorController extends Controller
             $assignment->setAttribute('destared_tm', $assignment->destared_tm ? (float) $assignment->destared_tm : null);
             $assignment->setAttribute('part_number', $assignment->part_number ? (int) $assignment->part_number : null);
 
+            $hasActiveOrder = false;
+            $activeOrderFolio = null;
+            if (!empty($assignment->shipment_order_id)) {
+                $oe = \App\Models\ShipmentOrder::find($assignment->shipment_order_id);
+                if ($oe && $oe->status !== 'cancelled') {
+                    $hasActiveOrder = true;
+                    $activeOrderFolio = $oe->folio;
+                }
+            }
+            $assignment->setAttribute('has_active_shipment_order', $hasActiveOrder);
+            $assignment->setAttribute('active_shipment_order_folio', $activeOrderFolio);
+
             if ($assignment->salesOrder) {
                 $prog = (float) ($pendingProgrammed[$assignment->sales_order_id] ?? 0);
                 $assignment->setAttribute('programmed_quantity', $prog);
