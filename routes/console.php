@@ -9,6 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('shipment-orders:send-daily-report')
-    ->dailyAt('09:22')
+    ->dailyAt('09:30')
     ->timezone(config('app.timezone', 'America/Mexico_City'))
     ->withoutOverlapping();
