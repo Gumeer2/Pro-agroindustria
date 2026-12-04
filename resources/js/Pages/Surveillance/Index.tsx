@@ -89,6 +89,21 @@ export default function Index({
             badgeText: "",
             badgeColor: "",
         },
+        {
+            title: "Reportes",
+            subtitle: "Entradas Canceladas",
+            description:
+                "Consulta e impresión de reportes de entradas canceladas en vigilancia, motivos de cancelación y operadores asociados.",
+            icon: FileText,
+            href: route("surveillance.reports.index"),
+            gradient: "from-slate-700 to-slate-900",
+            bgLight: "bg-slate-50/70 hover:bg-slate-50",
+            borderColor: "border-slate-200 hover:border-slate-500",
+            shadowColor: "hover:shadow-slate-500/10",
+            iconBg: "bg-slate-800 text-white shadow-lg shadow-slate-300",
+            badgeText: "",
+            badgeColor: "",
+        },
     ];
 
     const modules = isCasetaOnly

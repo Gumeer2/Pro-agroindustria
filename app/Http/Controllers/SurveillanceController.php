@@ -13,7 +13,9 @@ use App\Models\ClientOperatorAssignment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Carbon\Carbon;
+use App\Exports\SimpleArrayExport;
 use App\Helpers\OperationalTimeHelper;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SurveillanceController extends Controller
 {
@@ -2321,6 +2323,60 @@ class SurveillanceController extends Controller
      */
     public function exitsReport(Request $request)
     {
+        $inertiaProps = $this->buildExitsReportData($request);
+        return Inertia::render('Surveillance/ExitsReport', $inertiaProps);
+    }
+
+    /**
+     * Export Control de Salidas Report to Excel
+     */
+    public function exportExitsReport(Request $request)
+    {
+        $data = $this->buildExitsReportData($request);
+        $headings = [
+            'Toneladas Cargadas',
+            'No. de Orden Asignado',
+            'Folio Ticket',
+            'Fecha de Salida',
+            'Hora de Registro en Caseta',
+            'Producto',
+            'Nombre de Operador',
+            'Línea Transportista',
+            'Cliente',
+            'Consignado',
+            'Tipo de Unidad',
+            'Placas',
+            'Estatus / Motivo',
+        ];
+
+        $excelRows = array_map(function ($r) {
+            $statusOrReason = !empty($r['is_entry_cancelled'])
+                ? ('ENTRADA CANCELADA: ' . ($r['cancel_reason'] ?? ''))
+                : 'SALIDA AUTORIZADA';
+
+            return [
+                $r['tons'] ?? '0.000',
+                $r['order_folio'] ?? 'S/O',
+                $r['ticket_folio'] ?? 'S/T',
+                $r['exit_date'] ?? '',
+                $r['caseta_time'] ?? '',
+                $r['product'] ?? '',
+                $r['operator_name'] ?? '',
+                $r['transport_line'] ?? '',
+                $r['client'] ?? '',
+                $r['consignee'] ?? '',
+                $r['unit_type'] ?? '',
+                $r['plates'] ?? '',
+                $statusOrReason,
+            ];
+        }, $data['rows'] ?? []);
+
+        $filename = 'reporte_salidas_' . ($data['start_date'] ?? now()->toDateString()) . '.xlsx';
+        return Excel::download(new SimpleArrayExport($headings, $excelRows), $filename);
+    }
+
+    private function buildExitsReportData(Request $request): array
+    {
         $startDate = $request->input('start_date', $request->input('date', Carbon::today()->toDateString()));
         $endDate = $request->input('end_date', $startDate);
         $programFilter = trim($request->input('program', ''));
@@ -2483,7 +2539,7 @@ class SurveillanceController extends Controller
         $totalUnits = count($rows);
         $avgTons = $totalUnits > 0 ? ($totalTons / $totalUnits) : 0.0;
 
-        return Inertia::render('Surveillance/ExitsReport', [
+        return [
             'date'            => $startDate,
             'start_date'      => $startDate,
             'end_date'        => $endDate,
@@ -2506,7 +2562,7 @@ class SurveillanceController extends Controller
             'supervisor'      => 'C. José Alfredo Fernández Jiadan',
             'position'        => 'Jefe de Vigilancia Física',
             'company'         => 'Pro- Agroindustria',
-        ]);
+        ];
     }
 
     // History endpoint for AJAX/Pagination
@@ -2522,5 +2578,171 @@ class SurveillanceController extends Controller
         }
 
         return response()->json($query->paginate(15));
+    }
+
+    /**
+     * Submodule: Reportes de Entradas Canceladas
+     */
+    public function cancelledEntriesReport(Request $request)
+    {
+        $startDate = $request->input('start_date', Carbon::today()->toDateString());
+        $endDate = $request->input('end_date', $startDate);
+
+        $logs = AccessLog::with([
+            'subject',
+            'user',
+            'shipmentOrders.client',
+            'shipmentOrders.items.product',
+        ])
+            ->where('notes', 'like', '%[ENTRADA CANCELADA:%')
+            ->where(function ($q) use ($startDate, $endDate) {
+                $q->whereDate('exit_at', '>=', $startDate)
+                  ->whereDate('exit_at', '<=', $endDate);
+            })
+            ->orderBy('exit_at', 'desc')
+            ->get();
+
+        $rows = $logs->map(function ($log) {
+            $notes = (string) ($log->notes ?? '');
+            $reason = 'Entrada cancelada en vigilancia';
+            if (preg_match('/\[ENTRADA CANCELADA:\s*(.*?)\]/s', $notes, $matches)) {
+                $extracted = trim($matches[1]);
+                if ($extracted !== '') {
+                    $reason = $extracted;
+                }
+            }
+
+            $orders = $log->shipmentOrders ?? collect();
+            $folios = $orders->pluck('folio')->filter()->values()->all();
+            $clients = $orders->map(fn($o) => $o->client?->business_name ?? $o->client_name)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $products = $orders->flatMap(function ($o) {
+                return ($o->items ?? collect())->map(fn($i) => $i->product?->name);
+            })->filter()->unique()->values()->all();
+
+            $subject = $log->subject;
+
+            return [
+                'id' => $log->id,
+                'operator_name' => $subject?->operator_name ?? $subject?->name ?? 'N/A',
+                'tractor_plate' => $subject?->tractor_plate ?? 'N/A',
+                'trailer_plate' => $subject?->trailer_plate ?? 'N/A',
+                'transport_line' => $subject?->transport_line ?? 'N/A',
+                'economic_number' => $subject?->economic_number ?? 'N/A',
+                'folios' => $folios,
+                'clients' => $clients,
+                'products' => $products,
+                'entry_at' => $log->entry_at ? Carbon::parse($log->entry_at)->format('d/m/Y H:i') : '-',
+                'cancelled_at' => $log->exit_at ? Carbon::parse($log->exit_at)->format('d/m/Y H:i') : '-',
+                'reason' => $reason,
+                'cancelled_by' => $log->user?->name ?? 'Vigilancia',
+            ];
+        })->values();
+
+        return Inertia::render('Surveillance/Reports', [
+            'filters' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ],
+            'rows' => $rows,
+        ]);
+    }
+
+    /**
+     * Export Cancelled Entries Report to Excel
+     */
+    public function exportCancelledEntriesReport(Request $request)
+    {
+        $startDate = $request->input('start_date', Carbon::today()->toDateString());
+        $endDate = $request->input('end_date', $startDate);
+        $search = mb_strtolower(trim((string) $request->input('search', '')), 'UTF-8');
+
+        $logs = AccessLog::with([
+            'subject',
+            'user',
+            'shipmentOrders.client',
+            'shipmentOrders.items.product',
+        ])
+            ->where('notes', 'like', '%[ENTRADA CANCELADA:%')
+            ->where(function ($q) use ($startDate, $endDate) {
+                $q->whereDate('exit_at', '>=', $startDate)
+                  ->whereDate('exit_at', '<=', $endDate);
+            })
+            ->orderBy('exit_at', 'desc')
+            ->get();
+
+        $excelRows = [];
+        foreach ($logs as $log) {
+            $notes = (string) ($log->notes ?? '');
+            $reason = 'Entrada cancelada en vigilancia';
+            if (preg_match('/\[ENTRADA CANCELADA:\s*(.*?)\]/s', $notes, $matches)) {
+                $extracted = trim($matches[1]);
+                if ($extracted !== '') {
+                    $reason = $extracted;
+                }
+            }
+
+            $orders = $log->shipmentOrders ?? collect();
+            $folios = $orders->pluck('folio')->filter()->values()->all();
+            $clients = $orders->map(fn($o) => $o->client?->business_name ?? $o->client_name)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $subject = $log->subject;
+            $opName = $subject?->operator_name ?? $subject?->name ?? 'N/A';
+            $tractorPlate = $subject?->tractor_plate ?? 'N/A';
+            $trailerPlate = $subject?->trailer_plate ?? 'N/A';
+            $transportLine = $subject?->transport_line ?? 'N/A';
+            $cancelledBy = $log->user?->name ?? 'Vigilancia';
+
+            if ($search !== '') {
+                $haystack = mb_strtolower(implode(' ', [
+                    $opName,
+                    $tractorPlate,
+                    $trailerPlate,
+                    $transportLine,
+                    $reason,
+                    $cancelledBy,
+                    implode(' ', $folios),
+                    implode(' ', $clients),
+                ]), 'UTF-8');
+                if (!str_contains($haystack, $search)) {
+                    continue;
+                }
+            }
+
+            $excelRows[] = [
+                $log->exit_at ? Carbon::parse($log->exit_at)->format('d/m/Y H:i') : '-',
+                $log->entry_at ? Carbon::parse($log->entry_at)->format('d/m/Y H:i') : '-',
+                $opName,
+                $tractorPlate,
+                $trailerPlate,
+                $transportLine,
+                implode(', ', $folios) ?: 'Sin orden vinculada',
+                implode(', ', $clients) ?: '-',
+                $reason,
+                $cancelledBy,
+            ];
+        }
+
+        $headings = [
+            'Fecha / Hora Cancelación',
+            'Fecha / Hora Entrada',
+            'Operador',
+            'Placas Tracto',
+            'Placas Remolque',
+            'Línea Transportista',
+            'Órdenes / Folios',
+            'Cliente',
+            'Motivo de Cancelación',
+            'Registró',
+        ];
+
+        $filename = "entradas_canceladas_{$startDate}_al_{$endDate}.xlsx";
+        return Excel::download(new SimpleArrayExport($headings, $excelRows), $filename);
     }
 }

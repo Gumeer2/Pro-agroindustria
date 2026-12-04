@@ -117,7 +117,10 @@ Route::middleware('auth')->group(function () {
 
         Route::resource('surveillance', \App\Http\Controllers\SurveillanceController::class)->only(['index', 'store', 'destroy']);
         Route::get('/surveillance/access', [\App\Http\Controllers\SurveillanceController::class, 'accessIndex'])->name('surveillance.access.index');
+        Route::get('/surveillance/exits/report/export', [\App\Http\Controllers\SurveillanceController::class, 'exportExitsReport'])->name('surveillance.exits.report.export');
         Route::get('/surveillance/exits/report', [\App\Http\Controllers\SurveillanceController::class, 'exitsReport'])->name('surveillance.exits.report');
+        Route::get('/surveillance/reports/export', [\App\Http\Controllers\SurveillanceController::class, 'exportCancelledEntriesReport'])->name('surveillance.reports.export');
+        Route::get('/surveillance/reports', [\App\Http\Controllers\SurveillanceController::class, 'cancelledEntriesReport'])->name('surveillance.reports.index');
         Route::get('/surveillance/exits', [\App\Http\Controllers\SurveillanceController::class, 'exitsIndex'])->name('surveillance.exits.index');
         Route::post('/surveillance/scan', [\App\Http\Controllers\SurveillanceController::class , 'scan'])->name('surveillance.scan');
         Route::post('/surveillance/bulk-exit', [\App\Http\Controllers\SurveillanceController::class, 'bulkExit'])->name('surveillance.bulk-exit');

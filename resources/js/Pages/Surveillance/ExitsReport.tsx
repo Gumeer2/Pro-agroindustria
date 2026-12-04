@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Head, router, Link, usePage } from "@inertiajs/react";
-import { ArrowLeft, Printer, Calendar, RefreshCw, Filter, Search, X } from "lucide-react";
+import { ArrowLeft, Printer, Calendar, RefreshCw, Filter, Search, X, FileSpreadsheet } from "lucide-react";
 
 interface ReportRow {
     order_id: string;
@@ -169,6 +169,20 @@ export default function ExitsReport({
                             </button>
                         )}
 
+                        <a
+                            href={route("surveillance.exits.report.export", {
+                                start_date: startDate,
+                                end_date: endDate,
+                                program,
+                                client,
+                                consignee,
+                            })}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all"
+                        >
+                            <FileSpreadsheet className="w-4 h-4" />
+                            <span>Exportar a Excel</span>
+                        </a>
+
                         <button
                             onClick={handlePrint}
                             className="inline-flex items-center gap-2 px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all"
@@ -308,9 +322,6 @@ export default function ExitsReport({
                             <h2 className="text-[11px] sm:text-xs font-black tracking-wider uppercase mt-0.5">
                                 CONTROL DE SALIDAS
                             </h2>
-                            <h3 className="text-[10px] sm:text-[11px] font-bold tracking-wider uppercase mt-0.5">
-                                BASE DE DATOS
-                            </h3>
                             <div className="text-[9.5px] font-black uppercase tracking-wider mt-1 text-yellow-200">
                                 {formatPrintDate()}
                                 {client && ` • CLIENTE: ${client}`}
