@@ -2396,6 +2396,10 @@ class SurveillanceController extends Controller
             'shipmentOrders.origin',
         ])
             ->whereNotNull('exit_at')
+            ->where(function ($q) {
+                $q->whereNull('notes')
+                  ->orWhere('notes', 'not like', '%[ENTRADA CANCELADA:%');
+            })
             ->where(function ($q) use ($startDate, $endDate, $range) {
                 $q->whereBetween('exit_at', $range)
                   ->orWhere(function ($w) use ($startDate, $endDate) {
