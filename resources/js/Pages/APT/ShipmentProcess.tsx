@@ -1001,6 +1001,14 @@ export default function ShipmentProcess({
         }) || Boolean(auth?.user?.is_admin) || (auth?.user?.name || "").toLowerCase().includes("admin");
     }, [userRoles, auth?.user]);
 
+    const isControlAlmacenRole = useMemo(() => {
+        if (isAdmin) return false;
+        return userRoles.some((r: any) => {
+            const name = (typeof r === "string" ? r : r.name || "").toLowerCase();
+            return name === "control de almacen" || name === "control de almacén";
+        });
+    }, [userRoles, isAdmin]);
+
     const isEstibadorRole = useMemo(() => {
         if (isAdmin) return false;
         return userRoles.some((r: any) => {
@@ -3702,15 +3710,17 @@ export default function ShipmentProcess({
                                                             <>
                                                                 {!isVoBoApproved(row) && (
                                                                     <>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleOpenStowagePlan(row)}
-                                                                            className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-1.5 py-1 rounded-md text-[10px] transition shadow-xs whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer"
-                                                                            title="Revisar Nota de Estiba (GLS-AP-FO-002)"
-                                                                        >
-                                                                            <FileSpreadsheet className="w-3 h-3 text-emerald-700" />
-                                                                            <span>Nota Estiba</span>
-                                                                        </button>
+                                                                        {!isControlAlmacenRole && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleOpenStowagePlan(row)}
+                                                                                className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-1.5 py-1 rounded-md text-[10px] transition shadow-xs whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer"
+                                                                                title="Revisar Nota de Estiba (GLS-AP-FO-002)"
+                                                                            >
+                                                                                <FileSpreadsheet className="w-3 h-3 text-emerald-700" />
+                                                                                <span>Nota Estiba</span>
+                                                                            </button>
+                                                                        )}
 
                                                                         <button
                                                                             type="button"
@@ -4009,6 +4019,7 @@ export default function ShipmentProcess({
                 }}
                 order={activeStowageOrder}
                 isEstibadorUser={isEstibadorUser}
+                hideSaveButton={isControlAlmacenRole}
                 verifiers={verifiers}
                 onSaved={async (updated) => {
                     if (updated) {

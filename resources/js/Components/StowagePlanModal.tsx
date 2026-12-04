@@ -21,6 +21,7 @@ interface Props {
     order: any;
     onSaved?: (updatedHistory?: any) => void;
     isEstibadorUser?: boolean;
+    hideSaveButton?: boolean;
     verifiers?: Array<{ id: number; name: string }>;
     onApproveVoBo?: (order: any) => void;
 }
@@ -31,6 +32,7 @@ export default function StowagePlanModal({
     order,
     onSaved,
     isEstibadorUser = false,
+    hideSaveButton = false,
     verifiers = [],
     onApproveVoBo,
 }: Props) {
@@ -1064,29 +1066,31 @@ export default function StowagePlanModal({
                                             </button>
                                         )}
 
-                                        <button
-                                            type="button"
-                                            onClick={() => handleSave()}
-                                            disabled={isSaving}
-                                            className={`px-6 py-2.5 rounded-xl text-white font-extrabold shadow-md hover:shadow-lg transition flex items-center gap-2 text-xs disabled:opacity-50 ${isWeightAdjustmentPending ? "bg-amber-600 hover:bg-amber-700" : "bg-emerald-700 hover:bg-emerald-800"}`}
-                                        >
-                                            {isSaving ? (
-                                                <>
-                                                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                                    <span>Guardando...</span>
-                                                </>
-                                            ) : isWeightAdjustmentPending ? (
-                                                <>
-                                                    <Scale className="w-4 h-4" />
-                                                    <span>Guardar Ajuste y Enviar a Báscula</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Save className="w-4 h-4" />
-                                                    <span>Guardar Nota de Estiba</span>
-                                                </>
-                                            )}
-                                        </button>
+                                        {!hideSaveButton && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSave()}
+                                                disabled={isSaving}
+                                                className={`px-6 py-2.5 rounded-xl text-white font-extrabold shadow-md hover:shadow-lg transition flex items-center gap-2 text-xs disabled:opacity-50 ${isWeightAdjustmentPending ? "bg-amber-600 hover:bg-amber-700" : "bg-emerald-700 hover:bg-emerald-800"}`}
+                                            >
+                                                {isSaving ? (
+                                                    <>
+                                                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                                        <span>Guardando...</span>
+                                                    </>
+                                                ) : isWeightAdjustmentPending ? (
+                                                    <>
+                                                        <Scale className="w-4 h-4" />
+                                                        <span>Guardar Ajuste y Enviar a Báscula</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Save className="w-4 h-4" />
+                                                        <span>Guardar Nota de Estiba</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             </Dialog.Panel>
