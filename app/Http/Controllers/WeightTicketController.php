@@ -2836,7 +2836,7 @@ class WeightTicketController extends Controller
                 ($history && $history->sampling_status === 'completed' && !empty($history->sampling_completed_at))
             ) && count($samples) > 0;
 
-            if (!$isSamplingCompleted) {
+            if (!$isSamplingCompleted || !$this->isSourceSamplingApproved($order, $history)) {
                 continue;
             }
 
@@ -2996,6 +2996,9 @@ class WeightTicketController extends Controller
 
                 if (!$sourceCompleted) {
                     throw new \Exception('La orden origen no tiene el muestreo completado.');
+                }
+                if (!$this->isSourceSamplingApproved($source, $sourceHistory)) {
+                    throw new \Exception('Las muestras de la orden origen aún no han sido aprobadas/liberadas.');
                 }
 
                 $destHistory = \App\Models\ShipmentProcessHistory::where('shipment_order_id', $destination->id)
@@ -3219,6 +3222,22 @@ class WeightTicketController extends Controller
             return false;
         }
         return true;
+    }
+
+    private function isSourceSamplingApproved(\App\Models\ShipmentOrder $order, ?\App\Models\ShipmentProcessHistory $history): bool
+    {
+        $rawPlan = $order->stowage_plan ?? $history?->stowage_plan;
+        $plan = is_string($rawPlan) ? (json_decode($rawPlan, true) ?: []) : (is_array($rawPlan) ? $rawPlan : []);
+
+        $isBlocked = (bool) ($history?->is_sampling_blocked ?? ($plan['is_sampling_blocked'] ?? false));
+        if ($isBlocked) {
+            return false;
+        }
+
+        $releaseStatus = $history?->sampling_release_status ?? ($plan['sampling_release_status'] ?? null);
+        return !empty($history?->finished_at)
+            || !empty($order->loading_finished_at)
+            || $releaseStatus === 'released';
     }
 
     private function orderHasStowagePlan(\App\Models\ShipmentOrder $order, ?\App\Models\ShipmentProcessHistory $history): bool
