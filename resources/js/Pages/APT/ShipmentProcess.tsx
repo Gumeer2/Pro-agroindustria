@@ -3710,7 +3710,7 @@ export default function ShipmentProcess({
                                                             <>
                                                                 {!isVoBoApproved(row) && (
                                                                     <>
-                                                                        {!isControlAlmacenRole && (
+                                                                        {!isControlAlmacenRole && !isAdmin && (
                                                                             <button
                                                                                 type="button"
                                                                                 onClick={() => handleOpenStowagePlan(row)}
@@ -4019,7 +4019,7 @@ export default function ShipmentProcess({
                 }}
                 order={activeStowageOrder}
                 isEstibadorUser={isEstibadorUser}
-                hideSaveButton={isControlAlmacenRole}
+                hideSaveButton={isControlAlmacenRole || (isAdmin && !isEstibadorUser)}
                 verifiers={verifiers}
                 onSaved={async (updated) => {
                     if (updated) {
