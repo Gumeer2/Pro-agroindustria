@@ -2916,6 +2916,9 @@ class WeightTicketController extends Controller
             if (count($existingSamples) > 0 || $cand->sampling_status === 'completed' || ($history && $history->sampling_status === 'completed')) {
                 continue;
             }
+            if (!$this->orderHasStowagePlan($cand, $history)) {
+                continue;
+            }
 
             $candSpecs = $this->extractEnvasadoSpecs($cand);
             if (!$this->areEnvasadoSpecsCompatible($sourceSpecs, $candSpecs)) {
@@ -3001,6 +3004,9 @@ class WeightTicketController extends Controller
                 $destSamples = $this->resolveOrderSamples($destination, $destHistory);
                 if (count($destSamples) > 0 || $destination->sampling_status === 'completed' || ($destHistory && $destHistory->sampling_status === 'completed')) {
                     throw new \Exception('La orden destino ya tiene muestras capturadas.');
+                }
+                if (!$this->orderHasStowagePlan($destination, $destHistory)) {
+                    throw new \Exception('La orden destino aún no tiene su Nota de Estiba creada.');
                 }
 
                 $sourceSpecs = $this->extractEnvasadoSpecs($source);
@@ -3213,6 +3219,15 @@ class WeightTicketController extends Controller
             return false;
         }
         return true;
+    }
+
+    private function orderHasStowagePlan(\App\Models\ShipmentOrder $order, ?\App\Models\ShipmentProcessHistory $history): bool
+    {
+        if (!empty($order->stowage_plan_saved_at) || !empty($history?->stowage_plan_saved_at)) {
+            return true;
+        }
+        $plan = $order->stowage_plan ?? $history?->stowage_plan;
+        return is_array($plan) && count($plan) > 0;
     }
 
     private function isOrderReadyAfterLoadOrTranspaleo(\App\Models\ShipmentOrder $shipmentOrder): bool
