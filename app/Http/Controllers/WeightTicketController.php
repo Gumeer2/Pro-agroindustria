@@ -3223,14 +3223,16 @@ class WeightTicketController extends Controller
 
     private function orderHasStowagePlan(\App\Models\ShipmentOrder $order, ?\App\Models\ShipmentProcessHistory $history): bool
     {
-        $plan = $order->stowage_plan ?? $history?->stowage_plan;
+        $rawPlan = $order->stowage_plan ?? $history?->stowage_plan;
+        $plan = is_string($rawPlan) ? (json_decode($rawPlan, true) ?: []) : (is_array($rawPlan) ? $rawPlan : []);
+
         $hasPlan = (!empty($order->stowage_plan_saved_at) || !empty($history?->stowage_plan_saved_at))
-            || (is_array($plan) && count($plan) > 0);
+            || count($plan) > 0;
 
-        $isApproved = ($order->stowage_plan_status === 'completed')
-            || ($history && $history->stowage_plan_status === 'completed');
+        $voboStatus = $history?->vobo_status ?? ($plan['vobo_status'] ?? null);
+        $voboBy = $history?->vobo_by ?? ($plan['vobo_by'] ?? null);
 
-        return $hasPlan && $isApproved;
+        return $hasPlan && $voboStatus === 'approved' && !empty($voboBy);
     }
 
     private function isOrderReadyAfterLoadOrTranspaleo(\App\Models\ShipmentOrder $shipmentOrder): bool
