@@ -3006,7 +3006,7 @@ class WeightTicketController extends Controller
                     throw new \Exception('La orden destino ya tiene muestras capturadas.');
                 }
                 if (!$this->orderHasStowagePlan($destination, $destHistory)) {
-                    throw new \Exception('La orden destino aún no tiene su Nota de Estiba creada.');
+                    throw new \Exception('La orden destino aún no tiene su Nota de Estiba creada y aprobada (VoBo).');
                 }
 
                 $sourceSpecs = $this->extractEnvasadoSpecs($source);
@@ -3223,11 +3223,14 @@ class WeightTicketController extends Controller
 
     private function orderHasStowagePlan(\App\Models\ShipmentOrder $order, ?\App\Models\ShipmentProcessHistory $history): bool
     {
-        if (!empty($order->stowage_plan_saved_at) || !empty($history?->stowage_plan_saved_at)) {
-            return true;
-        }
         $plan = $order->stowage_plan ?? $history?->stowage_plan;
-        return is_array($plan) && count($plan) > 0;
+        $hasPlan = (!empty($order->stowage_plan_saved_at) || !empty($history?->stowage_plan_saved_at))
+            || (is_array($plan) && count($plan) > 0);
+
+        $isApproved = ($order->stowage_plan_status === 'completed')
+            || ($history && $history->stowage_plan_status === 'completed');
+
+        return $hasPlan && $isApproved;
     }
 
     private function isOrderReadyAfterLoadOrTranspaleo(\App\Models\ShipmentOrder $shipmentOrder): bool
