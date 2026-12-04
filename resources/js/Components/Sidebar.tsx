@@ -20,7 +20,7 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
 
     const isEstibadorRole = roles.some((r: any) => {
         const name = (typeof r === 'string' ? r : r.name || '').toLowerCase();
-        return name === 'estibadores' || name === 'estibador';
+        return name === 'estibadores' || name === 'estibador' || name === 'encargado de estibadores';
     }) && !roles.some((r: any) => (typeof r === 'string' ? r : r.name || '').toLowerCase() === 'admin');
 
     const isQualityRole = roles.some((r: any) => {
@@ -50,7 +50,7 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
         { name: 'Producción', href: route('production.index'), icon: Factory, role: ['Admin', 'Bascula', 'Báscula', 'Documentador'], module: 'production', color: 'text-amber-400' },
         { name: 'Calidad', href: route('quality.index'), icon: ShieldCheck, permission: 'view quality', role: ['Admin', 'Calidad', 'Quality'], module: 'quality', color: 'text-teal-400' },
         { name: 'Clientes', href: route('clients.index'), icon: Building2, role: ['Admin', 'Clientes'], module: 'clients', color: 'text-rose-400' },
-        { name: 'Estibadores', href: route('apt.estibadores'), icon: Layers, permission: 'view estibadores', role: ['Admin', 'admin', 'Estibadores', 'estibadores', 'Estibador', 'estibador'], module: 'estibadores', color: 'text-emerald-400' },
+        { name: 'Estibadores', href: route('apt.estibadores'), icon: Layers, permission: 'view estibadores', role: ['Admin', 'admin', 'Estibadores', 'estibadores', 'Estibador', 'estibador', 'Encargado de Estibadores'], module: 'estibadores', color: 'text-emerald-400' },
         { name: 'Administración', href: route('admin.users.index'), icon: Users, role: 'Admin', module: 'admin', color: 'text-green-400' },
     ];
 

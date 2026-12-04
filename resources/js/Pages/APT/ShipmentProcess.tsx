@@ -1009,11 +1009,20 @@ export default function ShipmentProcess({
         });
     }, [userRoles, isAdmin]);
 
+    const isEncargadoEstibadoresRole = useMemo(() => {
+        if (isAdmin) return false;
+        return userRoles.some((r: any) => {
+            const name = (typeof r === "string" ? r : r.name || "").toLowerCase();
+            return name === "encargado de estibadores";
+        });
+    }, [userRoles, isAdmin]);
+
     // Determina si está en el módulo o con rol de Estibadores
     const isEstibadorUser = Boolean(
         is_estibadores_module ||
         context_module === "estibadores" ||
         isEstibadorRole ||
+        isEncargadoEstibadoresRole ||
         (typeof window !== "undefined" && (window.location.pathname.includes("estibadores") || window.location.href.includes("estibadores")))
     );
 
@@ -2298,7 +2307,7 @@ export default function ShipmentProcess({
 
                 {/* Submódulos para Estibadores (Menú de Tarjetas) */}
                 {isEstibadorUser && estibadoresTab === "menu" && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 my-8 max-w-4xl mx-auto animate-fade-in">
+                    <div className={`grid grid-cols-1 ${isEstibadorRole ? "max-w-md" : "md:grid-cols-2 max-w-4xl"} gap-8 my-8 mx-auto animate-fade-in`}>
                         {/* Tarjeta 1: Nota de Estiba */}
                         <div
                             onClick={() => setEstibadoresTab("nota_estiba")}
@@ -2315,21 +2324,23 @@ export default function ShipmentProcess({
                             </p>
                         </div>
 
-                        {/* Tarjeta 2: Asignación de Auxiliar a Tolva */}
-                        <div
-                            onClick={() => setEstibadoresTab("asignacion")}
-                            className="group bg-white rounded-2xl shadow-sm hover:shadow-xl border-2 border-transparent hover:border-indigo-500 p-8 sm:p-10 flex flex-col items-center justify-center text-center transition-all duration-300 cursor-pointer active:scale-95"
-                        >
-                            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform shadow-xs">
-                                <UserCheck className="w-10 h-10" />
+                        {/* Tarjeta 2: Asignación de Auxiliar a Tolva (oculta para rol Estibador) */}
+                        {!isEstibadorRole && (
+                            <div
+                                onClick={() => setEstibadoresTab("asignacion")}
+                                className="group bg-white rounded-2xl shadow-sm hover:shadow-xl border-2 border-transparent hover:border-indigo-500 p-8 sm:p-10 flex flex-col items-center justify-center text-center transition-all duration-300 cursor-pointer active:scale-95"
+                            >
+                                <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform shadow-xs">
+                                    <UserCheck className="w-10 h-10" />
+                                </div>
+                                <h3 className="text-xl font-black text-gray-900 group-hover:text-indigo-700 transition-colors">
+                                    Asignación de Auxiliar a Tolva
+                                </h3>
+                                <p className="text-gray-500 mt-2 text-xs sm:text-sm max-w-xs leading-relaxed">
+                                    Asignación y control de auxiliares de carga responsables en cada tolva y línea de envasado.
+                                </p>
                             </div>
-                            <h3 className="text-xl font-black text-gray-900 group-hover:text-indigo-700 transition-colors">
-                                Asignación de Auxiliar a Tolva
-                            </h3>
-                            <p className="text-gray-500 mt-2 text-xs sm:text-sm max-w-xs leading-relaxed">
-                                Asignación y control de auxiliares de carga responsables en cada tolva y línea de envasado.
-                            </p>
-                        </div>
+                        )}
                     </div>
                 )}
 
@@ -2348,7 +2359,7 @@ export default function ShipmentProcess({
                 )}
 
                 {/* Submódulo: Asignación de Auxiliar a Tolva */}
-                {isEstibadorUser && estibadoresTab === "asignacion" && (
+                {isEstibadorUser && !isEstibadorRole && estibadoresTab === "asignacion" && (
                     <TolvaAssistantManager
                         warehouseBaggingMachines={warehouse_bagging_machines || []}
                         assistants={assistants || []}

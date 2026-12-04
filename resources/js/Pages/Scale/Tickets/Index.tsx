@@ -475,24 +475,20 @@ export default function Index({
                                                         <Printer className="w-5 h-5" />
                                                     </a>
 
-                                                    {/* Edit - Only for Admin */}
-                                                    {auth.user?.roles?.includes(
-                                                        "Admin",
-                                                    ) && (
-                                                            <Link
-                                                                href={route(
-                                                                    "scale.tickets.edit",
-                                                                    ticket.id,
-                                                                )}
-                                                                className="inline-flex items-center text-gray-500 hover:text-blue-600 bg-gray-50 hover:bg-blue-50 p-2 rounded-md transition-colors"
-                                                                title="Editar Ticket"
-                                                            >
-                                                                <Edit className="w-5 h-5" />
-                                                            </Link>
+                                                    {/* Edit */}
+                                                    <Link
+                                                        href={route(
+                                                            "scale.tickets.edit",
+                                                            ticket.id,
                                                         )}
+                                                        className="inline-flex items-center text-gray-500 hover:text-blue-600 bg-gray-50 hover:bg-blue-50 p-2 rounded-md transition-colors"
+                                                        title="Editar Ticket"
+                                                    >
+                                                        <Edit className="w-5 h-5" />
+                                                    </Link>
 
-                                                    {/* Cancel Action - Only for Admin and non-cancelled tickets */}
-                                                    {auth.user?.roles?.includes("Admin") && ticket.status !== 'cancelled' && (
+                                                    {/* Cancel Action - non-cancelled tickets */}
+                                                    {ticket.status !== 'cancelled' && (
                                                         <button
                                                             onClick={() => confirmCancel(ticket.ticket_id, ticket.folio)}
                                                             className="inline-flex items-center text-amber-500 hover:text-white hover:bg-amber-500 bg-amber-50 p-2 rounded-md transition-all shadow-sm"
@@ -502,8 +498,8 @@ export default function Index({
                                                         </button>
                                                     )}
 
-                                                    {/* Reopen Action - Only for Admin and cancelled tickets */}
-                                                    {auth.user?.roles?.includes("Admin") && ticket.status === 'cancelled' && (
+                                                    {/* Reopen Action - cancelled tickets */}
+                                                    {ticket.status === 'cancelled' && (
                                                         <button
                                                             onClick={() => confirmReopen(ticket.ticket_id, ticket.folio)}
                                                             className="inline-flex items-center text-blue-500 hover:text-white hover:bg-blue-500 bg-blue-50 p-2 rounded-md transition-all shadow-sm"
@@ -513,23 +509,19 @@ export default function Index({
                                                         </button>
                                                     )}
 
-                                                    {/* Delete - Only for Admin */}
-                                                    {auth.user?.roles?.includes(
-                                                        "Admin",
-                                                    ) && (
-                                                            <button
-                                                                onClick={() =>
-                                                                    confirmDelete(
-                                                                        ticket.id,
-                                                                        ticket.folio,
-                                                                    )
-                                                                }
-                                                                className="inline-flex items-center text-red-400 hover:text-white hover:bg-red-600 bg-red-50 p-2 rounded-md transition-all shadow-sm"
-                                                                title="Eliminar permanentemente"
-                                                            >
-                                                                <Trash2 className="w-5 h-5" />
-                                                            </button>
-                                                        )}
+                                                    {/* Delete */}
+                                                    <button
+                                                        onClick={() =>
+                                                            confirmDelete(
+                                                                ticket.id,
+                                                                ticket.folio,
+                                                            )
+                                                        }
+                                                        className="inline-flex items-center text-red-400 hover:text-white hover:bg-red-600 bg-red-50 p-2 rounded-md transition-all shadow-sm"
+                                                        title="Eliminar permanentemente"
+                                                    >
+                                                        <Trash2 className="w-5 h-5" />
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>

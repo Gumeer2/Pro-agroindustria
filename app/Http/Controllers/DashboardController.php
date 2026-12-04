@@ -148,7 +148,7 @@ class DashboardController extends Controller
             return redirect()->route('clients.index');
         }
 
-        if ($request->user() && ($request->user()->hasRole('Estibadores') || $request->user()->hasRole('Estibador')) && !$request->user()->hasRole('Admin')) {
+        if ($request->user() && ($request->user()->hasRole('Estibadores') || $request->user()->hasRole('Estibador') || $request->user()->hasRole('Encargado de Estibadores')) && !$request->user()->hasRole('Admin')) {
             return redirect()->route('apt.shipment-process');
         }
 

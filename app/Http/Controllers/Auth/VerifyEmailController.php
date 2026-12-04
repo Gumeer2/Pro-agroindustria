@@ -88,7 +88,7 @@ class VerifyEmailController extends Controller
         if ($user && $user->hasRole('Clientes') && !$user->hasRole('Admin')) {
             return redirect()->route('clients.index');
         }
-        if ($user && ($user->hasRole('Estibadores') || $user->hasRole('Estibador')) && !$user->hasRole('Admin')) {
+        if ($user && ($user->hasRole('Estibadores') || $user->hasRole('Estibador') || $user->hasRole('Encargado de Estibadores')) && !$user->hasRole('Admin')) {
             return redirect()->route('apt.shipment-process');
         }
         return redirect()->intended(route('dashboard', absolute: false) . '?verified=1');

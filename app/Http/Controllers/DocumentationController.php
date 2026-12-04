@@ -4045,7 +4045,7 @@ class DocumentationController extends Controller
             return false;
         }
 
-        return method_exists($user, 'hasRole') && ($user->hasRole('estibador') || $user->hasRole('estibadores'));
+        return method_exists($user, 'hasRole') && ($user->hasRole('estibador') || $user->hasRole('estibadores') || $user->hasRole('Encargado de Estibadores'));
     }
 
     private function personalAgroindustrySquadLeaders()
