@@ -385,6 +385,8 @@ Route::middleware('auth')->group(function () {
             Route::patch('users/{user}/toggle-block', [\App\Http\Controllers\Admin\AdminController::class , 'toggleBlock'])->name('users.toggle-block');
             Route::resource('users', \App\Http\Controllers\Admin\AdminController::class);
             Route::resource('roles', \App\Http\Controllers\Admin\RoleController::class);
+            Route::get('devices', [\App\Http\Controllers\Admin\ConnectedDeviceController::class, 'index'])->name('devices.index');
+            Route::delete('devices/{device}', [\App\Http\Controllers\Admin\ConnectedDeviceController::class, 'destroy'])->name('devices.destroy');
         }
         );
 

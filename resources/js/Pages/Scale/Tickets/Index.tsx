@@ -147,17 +147,47 @@ export default function Index({
             },
         }).then((result) => {
             if (result.isConfirmed) {
-                router.patch(route("scale.tickets.cancel", id), {}, {
-                    preserveScroll: true,
-                    onSuccess: () => {
-                        Swal.fire({
-                            title: "¡Cancelado!",
-                            text: "El ticket ha sido cancelado. La orden está disponible para pesarse de nuevo.",
-                            icon: "success",
-                            confirmButtonColor: "#3085d6",
-                            timer: 2000,
-                        });
+                Swal.fire({
+                    title: "Motivo de Cancelación",
+                    text: `Ingresa el motivo por el cual se cancela el ticket del folio ${folio}:`,
+                    input: "textarea",
+                    inputPlaceholder: "Escribe aquí el motivo de la cancelación...",
+                    inputAttributes: {
+                        "aria-label": "Motivo de cancelación",
                     },
+                    icon: "question",
+                    showCancelButton: true,
+                    confirmButtonColor: "#f59e0b",
+                    cancelButtonColor: "#64748b",
+                    confirmButtonText: "Confirmar cancelación",
+                    cancelButtonText: "Volver",
+                    customClass: {
+                        popup: "rounded-2xl",
+                        confirmButton: "rounded-xl px-6 py-3 font-bold",
+                        cancelButton: "rounded-xl px-6 py-3 font-bold",
+                    },
+                    inputValidator: (value) => {
+                        if (!value || !value.trim()) {
+                            return "Debes ingresar el motivo de la cancelación.";
+                        }
+                    },
+                }).then((reasonResult) => {
+                    if (reasonResult.isConfirmed) {
+                        router.patch(route("scale.tickets.cancel", id), {
+                            reason: reasonResult.value.trim(),
+                        }, {
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                Swal.fire({
+                                    title: "¡Cancelado!",
+                                    text: "El ticket ha sido cancelado. La orden está disponible para pesarse de nuevo.",
+                                    icon: "success",
+                                    confirmButtonColor: "#3085d6",
+                                    timer: 2000,
+                                });
+                            },
+                        });
+                    }
                 });
             }
         });

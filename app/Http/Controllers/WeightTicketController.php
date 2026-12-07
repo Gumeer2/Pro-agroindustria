@@ -709,10 +709,12 @@ class WeightTicketController extends Controller
         }
     }
 
-    public function cancelTicket($id)
+    public function cancelTicket(Request $request, $id)
     {
+        $reason = trim((string) $request->input('reason', ''));
+
         try {
-            DB::transaction(function () use ($id) {
+            DB::transaction(function () use ($id, $reason) {
                 // $id can be LoadingOrder ID (UUID) or WeightTicket ID (int)
                 $ticket = WeightTicket::find($id);
                 $order = null;
@@ -730,24 +732,38 @@ class WeightTicketController extends Controller
                     throw new \Exception("Ticket u Orden no encontrada.");
                 }
 
-                // 1. Mark ticket as cancelled
+                // 1. Mark ticket as cancelled and record who cancelled it
                 if ($ticket) {
-                    $ticket->update(['weighing_status' => 'cancelled']);
+                    $ticketUpdate = ['weighing_status' => 'cancelled'];
+                    if (auth()->id()) {
+                        $ticketUpdate['weighmaster_id'] = auth()->id();
+                    }
+                    $ticket->update($ticketUpdate);
                 }
 
                 // 2. Revert Loading Order status to allow re-processing if it was linked
                 if ($order) {
+                    $updatedObservations = trim((string) ($order->observations ?? ''));
+                    if ($reason !== '') {
+                        $cancelNote = "MOTIVO CANCELACIÓN: {$reason}";
+                        $updatedObservations = $updatedObservations !== ''
+                            ? "{$updatedObservations} | {$cancelNote}"
+                            : $cancelNote;
+                    }
+
                     $isVessel = $order->vessel_id || !$order->shipment_order_id;
 
                     if ($isVessel) {
                         $order->update([
                             'status' => 'cancelled',
                             'destare_status' => 'completed',
+                            'observations' => $updatedObservations !== '' ? $updatedObservations : $order->observations,
                         ]);
                     } else {
                         $order->update([
                             'status' => 'authorized',
-                            'destare_status' => 'pending'
+                            'destare_status' => 'pending',
+                            'observations' => $updatedObservations !== '' ? $updatedObservations : $order->observations,
                         ]);
 
                         // Revert Shipment Order status if linked
