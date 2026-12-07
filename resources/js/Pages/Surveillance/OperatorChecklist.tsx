@@ -698,6 +698,23 @@ export default function OperatorChecklist({
                     showConfirmButton: false,
                 });
             },
+            onError: (errs: any) => {
+                if (errs.operator_vetoed) {
+                    Swal.fire({
+                        icon: "error",
+                        title: "Operador Vetado",
+                        text: errs.operator_vetoed,
+                        confirmButtonColor: "#dc2626",
+                    });
+                } else if (errs.operator_exists) {
+                    Swal.fire({
+                        icon: "info",
+                        title: "Operador Ya Registrado",
+                        text: errs.operator_exists,
+                        confirmButtonColor: "#4f46e5",
+                    });
+                }
+            },
         });
     };
 

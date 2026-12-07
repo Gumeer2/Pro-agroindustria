@@ -138,6 +138,23 @@ class OperatorPreChecklistController extends Controller
             'inspection_time' => 'required|string|max:10',
         ]);
 
+        $existingOfficial = $this->findSimilarExitOperatorWithPlate(
+            $validated['operator_name'],
+            $validated['tractor_plate']
+        );
+
+        if ($existingOfficial) {
+            if ($existingOfficial['status'] === 'vetoed') {
+                return back()->withErrors([
+                    'operator_vetoed' => "ALERTA DE VETO: El operador {$existingOfficial['name']} (Tracto: {$existingOfficial['tractor_plate']}) ya está registrado y se encuentra VETADO.",
+                ]);
+            }
+
+            return back()->withErrors([
+                'operator_exists' => "El operador {$existingOfficial['name']} (Tracto: {$existingOfficial['tractor_plate']}) ya se encuentra registrado en la lista oficial.",
+            ]);
+        }
+
         $tractorPhotoPath = $request->hasFile('tractor_plate_photo')
             ? $request->file('tractor_plate_photo')->store('pre-checklists', 'public')
             : null;

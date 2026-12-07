@@ -2471,11 +2471,11 @@ class WeightTicketController extends Controller
 
         // Sales Specific Overrides (Eager loaded via $order->shipment_order)
         if ($isSale) {
-            $clientName = $order->shipment_order->client->business_name ?? ($order->shipment_order->client->name ?? $clientName);
-            $productName = $order->shipment_order->product->name ?? ($order->shipment_order->product ?? $productName);
-            $programmedWeight = $order->shipment_order->programmed_tons ?? 0;
+            $clientName = $order->shipment_order?->client?->business_name ?? ($order->shipment_order?->client?->name ?? $clientName);
+            $productName = $order->shipment_order?->product?->name ?? ($order->shipment_order?->product ?? $productName);
+            $programmedWeight = $order->shipment_order?->programmed_tons ?? 0;
 
-            $rawSoPlanPrint = $order->shipment_order->stowage_plan;
+            $rawSoPlanPrint = $order->shipment_order?->stowage_plan;
             $soPlanPrint = is_string($rawSoPlanPrint) ? (json_decode($rawSoPlanPrint, true) ?: []) : (is_array($rawSoPlanPrint) ? $rawSoPlanPrint : []);
             $isThirdTicketOfOrder = !empty($soPlanPrint['third_ticket_id']) && (int) $soPlanPrint['third_ticket_id'] === (int) $ticket->id;
             $isSecondTicketOfOrder = !empty($soPlanPrint['second_ticket_id']) && (int) $soPlanPrint['second_ticket_id'] === (int) $ticket->id;
@@ -2505,7 +2505,7 @@ class WeightTicketController extends Controller
         }
 
         // Full Unit Part (Primera Parte / Segunda Parte) from Tara
-        $fullPart = $ticket->full_part ?? ($order->full_part ?? ($order->shipment_order->full_part ?? null));
+        $fullPart = $ticket->full_part ?? ($order->full_part ?? ($order->shipment_order?->full_part ?? null));
         $fullPartText = '';
         if (!empty($fullPart)) {
             $fpLower = strtolower(trim($fullPart));
@@ -2547,8 +2547,8 @@ class WeightTicketController extends Controller
         // Destination Logic
         $destination = trim(($order->warehouse ?? '') . ($order->cubicle && $order->cubicle !== 'N/A' ? " - Cubículo {$order->cubicle}" : '')) ?: 'N/A';
         if ($isSale) {
-            $dest = $order->shipment_order->shipment_destination?->name ?? ($order->shipment_order->destination ?? ($order->destination ?? 'N/A'));
-            $state = $order->shipment_order->state ?? '';
+            $dest = $order->shipment_order?->shipment_destination?->name ?? ($order->shipment_order?->destination ?? ($order->destination ?? 'N/A'));
+            $state = $order->shipment_order?->state ?? '';
             $destination = $state ? "$dest, $state" : $dest;
         }
 
@@ -2563,12 +2563,12 @@ class WeightTicketController extends Controller
             'date' => \Carbon\Carbon::parse($operativeDate)->format('d/m/Y'),
             'time' => $exitDate->format('H:i:s'),
 
-            'reference' => $isSpecialVesselWorkflow ? 'N/A' : ($isSale ? ($order->shipment_order->folio ?? 'N/A') : ($order->reference ?? 'N/A')),
+            'reference' => $isSpecialVesselWorkflow ? 'N/A' : ($isSale ? ($order->shipment_order?->folio ?? ($order->reference ?? 'N/A')) : ($order->reference ?? 'N/A')),
             'operation' => $isSale ? 'SALIDA' : 'DESCARGA',
             'scale_number' => $ticket->scale_id ?? 2,
             'product' => $productName,
             'presentation' => $isSale
-                ? ($order->shipment_order->presentation . ($order->shipment_order->presentation === 'ENVASADO' && $order->shipment_order->sacks_count ? ' ' . $order->shipment_order->sacks_count : ''))
+                ? (($order->shipment_order?->presentation ?? 'N/A') . (($order->shipment_order?->presentation ?? '') === 'ENVASADO' && $order->shipment_order?->sacks_count ? ' ' . $order->shipment_order->sacks_count : ''))
                 : 'N/A', // Remove GRANEL/ENVASADO for Barcos
 
             // Weights
@@ -2609,8 +2609,8 @@ class WeightTicketController extends Controller
 
             'weighmaster' => $ticket->weighmaster?->name ?? 'BASCULA',
             'documenter' => $ticket->documenter?->name ?? ($isSale
-                ? ($order->shipment_order->creator->name ?? 'DOCUMENTACIÓN')
-                : ($order->vessel_operator->creator->name ?? 'DOCUMENTACIÓN')),
+                ? ($order->shipment_order?->creator?->name ?? 'DOCUMENTACIÓN')
+                : ($order->vessel_operator?->creator?->name ?? 'DOCUMENTACIÓN')),
             'is_vessel' => !$isSale,
             'status' => $ticket->weighing_status,
         ];
