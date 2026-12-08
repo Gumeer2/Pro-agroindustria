@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use App\Models\ConnectedDevice;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 class TrackConnectedDevice
@@ -24,6 +26,13 @@ class TrackConnectedDevice
             $isNewCookie = true;
         }
 
+        if (!$this->isAssetRequest($request)) {
+            $enforcementResponse = $this->enforceSecurity($request, $deviceId);
+            if ($enforcementResponse !== null) {
+                return $enforcementResponse;
+            }
+        }
+
         $response = $next($request);
 
         if ($isNewCookie) {
@@ -39,14 +48,68 @@ class TrackConnectedDevice
         return $response;
     }
 
+    private function isAssetRequest(Request $request): bool
+    {
+        return $request->is('up', 'build/*', 'storage/*', 'images/*', 'favicon.ico');
+    }
+
+    private function enforceSecurity(Request $request, string $deviceId): ?Response
+    {
+        try {
+            $device = ConnectedDevice::where('device_id', $deviceId)->first();
+            if (!$device) {
+                return null;
+            }
+
+            if ($device->is_banned) {
+                $this->invalidateCurrentSession($request);
+                $reason = $device->ban_reason ? " Motivo: {$device->ban_reason}" : '';
+                abort(403, "Este dispositivo ha sido vetado por administración.{$reason}");
+            }
+
+            if ($device->force_logout) {
+                $device->update([
+                    'force_logout' => false,
+                    'session_id' => null,
+                ]);
+                $this->invalidateCurrentSession($request);
+
+                if ($request->header('X-Inertia')) {
+                    return Inertia::location(route('login'));
+                }
+
+                return redirect()->route('login');
+            }
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // Never interrupt user requests if DB/table is unavailable
+        }
+
+        return null;
+    }
+
+    private function invalidateCurrentSession(Request $request): void
+    {
+        if (Auth::check()) {
+            Auth::logout();
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+    }
+
     private function shouldTrack(Request $request): bool
     {
-        if ($request->is('up', 'build/*', 'storage/*', 'images/*', 'favicon.ico')) {
+        if ($this->isAssetRequest($request)) {
             return false;
         }
 
         $userId = auth()->id();
         $ip = $request->ip();
+        $sessionId = $request->hasSession() ? $request->session()->getId() : null;
 
         if (!$request->hasSession()) {
             return true;
@@ -55,8 +118,9 @@ class TrackConnectedDevice
         $lastTrackedAt = (int) $request->session()->get('tracked_device_at', 0);
         $lastUserId = $request->session()->get('tracked_device_user');
         $lastIp = $request->session()->get('tracked_device_ip');
+        $lastSessionId = $request->session()->get('tracked_device_session');
 
-        if ($lastUserId !== $userId || $lastIp !== $ip) {
+        if ($lastUserId !== $userId || $lastIp !== $ip || $lastSessionId !== $sessionId) {
             return true;
         }
 
@@ -70,6 +134,7 @@ class TrackConnectedDevice
             $parsed = $this->parseUserAgent($userAgent);
             $userId = auth()->id();
             $ip = $request->ip();
+            $sessionId = $request->hasSession() ? $request->session()->getId() : null;
 
             $existing = ConnectedDevice::where('device_id', $deviceId)->first();
 
@@ -77,6 +142,7 @@ class TrackConnectedDevice
                 ['device_id' => $deviceId],
                 [
                     'user_id' => $userId ?? $existing?->user_id,
+                    'session_id' => $sessionId,
                     'ip_address' => $ip,
                     'user_agent' => $userAgent !== '' ? $userAgent : null,
                     'device_type' => $parsed['device_type'],
@@ -92,6 +158,7 @@ class TrackConnectedDevice
                     'tracked_device_at' => time(),
                     'tracked_device_user' => $userId,
                     'tracked_device_ip' => $ip,
+                    'tracked_device_session' => $sessionId,
                 ]);
             }
         } catch (\Throwable $e) {

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutDashboard, Truck, Scale, Users, Settings, Package, ClipboardList, LogOut, Box, FileText, Anchor, Search, Ship, Building2, Layers, ShieldCheck, Factory, Monitor } from 'lucide-react';
+import { LayoutDashboard, Truck, Scale, Users, Settings, Package, ClipboardList, LogOut, Box, FileText, Anchor, Search, Ship, Building2, Layers, ShieldCheck, Factory } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -51,8 +51,7 @@ export function Sidebar({ className, isMobile = false, onClose }: SidebarProps) 
         { name: 'Calidad', href: route('quality.index'), icon: ShieldCheck, permission: 'view quality', role: ['Admin', 'Calidad', 'Quality'], module: 'quality', color: 'text-teal-400' },
         { name: 'Clientes', href: route('clients.index'), icon: Building2, role: ['Admin', 'Clientes'], module: 'clients', color: 'text-rose-400' },
         { name: 'Estibadores', href: route('apt.estibadores'), icon: Layers, permission: 'view estibadores', role: ['Admin', 'admin', 'Estibadores', 'estibadores', 'Estibador', 'estibador', 'Encargado de Estibadores'], module: 'estibadores', color: 'text-emerald-400' },
-        { name: 'Administración', href: route('admin.users.index'), icon: Users, role: 'Admin', module: 'admin', color: 'text-green-400' },
-        { name: 'Dispositivos', href: route('admin.devices.index'), icon: Monitor, role: 'Admin', module: 'devices', color: 'text-sky-400' },
+        { name: 'Administración', href: route('admin.index'), icon: Users, role: 'Admin', module: 'admin', color: 'text-green-400' },
     ];
 
     const currentModule = (props.context_module || props.module) as string;

@@ -15,7 +15,8 @@ import {
     AlertCircle,
     Lock,
     Unlock,
-    ShieldAlert
+    ShieldAlert,
+    ArrowLeft
 } from "lucide-react";
 import Pagination from "@/Components/Pagination";
 import { useState, useEffect, useMemo } from "react";
@@ -178,6 +179,13 @@ export default function Index({
                 {/* Header Section */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div>
+                        <Link
+                            href={route("admin.index")}
+                            className="inline-flex items-center text-sm text-slate-500 hover:text-indigo-600 mb-2 transition-colors"
+                        >
+                            <ArrowLeft className="w-4 h-4 mr-1" />
+                            Volver a Administración
+                        </Link>
                         <h2 className="text-2xl font-bold text-slate-800 flex items-center">
                             <Users className="w-8 h-8 mr-3 text-indigo-600" />
                             Control de Usuarios

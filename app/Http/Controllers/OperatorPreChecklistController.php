@@ -16,8 +16,19 @@ class OperatorPreChecklistController extends Controller
     /**
      * Display the standalone operator pre-entry checklist page.
      */
-    public function index()
+    public function index(Request $request)
     {
+        $user = $request->user();
+        if (
+            $user &&
+            $user->hasRole('Vigilancia Caseta') &&
+            !$user->hasRole('Vigilancia Supervisor') &&
+            !$user->hasRole('Admin') &&
+            !$user->hasRole('admin')
+        ) {
+            return redirect()->route('surveillance.index');
+        }
+
         $checklists = OperatorPreChecklist::orderBy('created_at', 'desc')
             ->get()
             ->map(function ($item) {
@@ -121,6 +132,17 @@ class OperatorPreChecklistController extends Controller
      */
     public function store(Request $request)
     {
+        $user = $request->user();
+        if (
+            $user &&
+            $user->hasRole('Vigilancia Caseta') &&
+            !$user->hasRole('Vigilancia Supervisor') &&
+            !$user->hasRole('Admin') &&
+            !$user->hasRole('admin')
+        ) {
+            abort(403, 'El rol Vigilancia Caseta no tiene permiso para crear nuevos registros en el Checklist Pre-Entrada.');
+        }
+
         $validated = $request->validate([
             'operator_name' => 'required|string|max:255',
             'economic_number' => 'nullable|string|max:100',

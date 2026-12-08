@@ -683,6 +683,11 @@ class SurveillanceController extends Controller
             return null;
         }
 
+        $unitTypeUpper = strtoupper(trim((string) ($subject->unit_type ?? '')));
+        if (str_contains($unitTypeUpper, 'PIPA')) {
+            return null;
+        }
+
         $candidateOperatorIds = [$subject->id];
         $opName = trim($subject->name ?? '');
         $cleanPlate = preg_replace('/[^A-Za-z0-9]/', '', $subject->tractor_plate ?? '');

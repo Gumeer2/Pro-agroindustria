@@ -107,9 +107,7 @@ export default function Index({
     ];
 
     const modules = isCasetaOnly
-        ? allModules.filter(
-              (m) => m.title === "Control de Accesos" || m.title === "Checklist Pre-Entrada"
-          )
+        ? allModules.filter((m) => m.title === "Control de Accesos")
         : allModules;
 
     return (

@@ -322,6 +322,12 @@ class DocumentationController extends Controller
         $unitTypeToCheck = strtoupper(trim((string) ($exitOp?->unit_type ?? $validated['unit_type'] ?? '')));
         $isPipaOrderUnit = str_contains($unitTypeToCheck, 'PIPA');
 
+        if ($isAmmoniaOrder && !$isPipaOrderUnit) {
+            return back()->withInput()->withErrors([
+                'unit_type' => 'Las órdenes de Amoniaco (PA-AMO) son exclusivas para unidades tipo PIPA o FULL PIPA.',
+            ]);
+        }
+
         if ($exitOp && !$isPipaOrderUnit) {
             $lastOpLog = AccessLog::where('subject_id', $exitOp->id)
                 ->where(function ($q) {
@@ -344,6 +350,11 @@ class DocumentationController extends Controller
                     $allLogOrdersCompleted = $lastLogOrders->every(function ($ord) {
                         return in_array($ord->status, ['completed', 'closed'], true) || ($ord->destare_status ?? '') === 'completed';
                     });
+                    if ($pendingAsgCount > 0 && $lastLogOrders->count() >= $pendingAsgCount && !$isAmmoniaOrder) {
+                        return back()->withInput()->withErrors([
+                            'operator_name' => "El operador {$exitOp->name} ya cuenta con {$lastLogOrders->count()} orden(es) documentada(s) para sus {$pendingAsgCount} asignación(es) activa(s). No puede documentar más órdenes.",
+                        ]);
+                    }
                     if ($allLogOrdersCompleted && ($lastLogOrders->count() >= $maxOrdersForLog || $pendingAsgCount === 0)) {
                         $isOpAuthorizedInPlant = false;
                     }
@@ -395,10 +406,8 @@ class DocumentationController extends Controller
                     ->first();
             }
 
-            $isFullUnit = str_contains(strtoupper($exitOp->unit_type ?? ''), 'FULL');
-
-            // Validar que la asignación no esté ya documentada en una Orden de Embarque activa (SOLO EN FULL)
-            if ($isFullUnit && $firstAssignment && !empty($firstAssignment->shipment_order_id)) {
+            // Validar que la asignación no esté ya documentada en una Orden de Embarque activa (aplica a todas las unidades según sus asignaciones)
+            if ($firstAssignment && !empty($firstAssignment->shipment_order_id)) {
                 $existingOe = ShipmentOrder::where('id', $firstAssignment->shipment_order_id)
                     ->where('status', '!=', 'cancelled')
                     ->first();
@@ -409,38 +418,61 @@ class DocumentationController extends Controller
                 }
             }
 
-            // Validar si el operador cuenta con asignaciones pero todas ya fueron documentadas (SOLO EN FULL)
-            if ($isFullUnit) {
-                $activeAssignmentsCount = ClientOperatorAssignment::where('operator_id', $exitOp->id)
-                    ->where(function ($q) {
-                        $q->whereNull('destare_status')
-                          ->orWhere('destare_status', 'pending');
-                    })
-                    ->count();
+            // Validar si el operador cuenta con asignaciones pero todas ya fueron documentadas
+            $activeAssignmentsCount = ClientOperatorAssignment::where('operator_id', $exitOp->id)
+                ->where(function ($q) {
+                    $q->whereNull('destare_status')
+                      ->orWhere('destare_status', 'pending');
+                })
+                ->count();
 
-                if ($activeAssignmentsCount > 0 && !$firstAssignment) {
-                    $documentedFolios = ShipmentOrder::whereIn('id', function ($sub) use ($exitOp) {
-                        $sub->select('shipment_order_id')
-                            ->from('client_operator_assignments')
-                            ->where('operator_id', $exitOp->id)
-                            ->whereNotNull('shipment_order_id');
-                    })->where('status', '!=', 'cancelled')->pluck('folio')->unique()->filter()->implode(', ');
+            if ($activeAssignmentsCount > 0 && !$firstAssignment) {
+                $documentedFolios = ShipmentOrder::whereIn('id', function ($sub) use ($exitOp) {
+                    $sub->select('shipment_order_id')
+                        ->from('client_operator_assignments')
+                        ->where('operator_id', $exitOp->id)
+                        ->whereNotNull('shipment_order_id');
+                })->where('status', '!=', 'cancelled')->pluck('folio')->unique()->filter()->implode(', ');
 
-                    $folioMsg = $documentedFolios ? " (Folios OE: {$documentedFolios})" : "";
-                    return back()->withInput()->withErrors([
-                        'operator_name' => "El operador {$exitOp->name} ya cuenta con todas sus asignaciones documentadas{$folioMsg}. No se puede documentar de nuevo a menos que tenga otra asignación pendiente registrada.",
-                    ]);
-                }
+                $folioMsg = $documentedFolios ? " (Folios OE: {$documentedFolios})" : "";
+                return back()->withInput()->withErrors([
+                    'operator_name' => "El operador {$exitOp->name} ya cuenta con todas sus asignaciones documentadas{$folioMsg}. No se puede documentar de nuevo a menos que tenga otra asignación pendiente registrada.",
+                ]);
             }
         }
 
         $order = ShipmentOrder::create($validated + ['status' => 'created']);
+
+        // Cancelar inmediatamente después de crear si es Amoniaco con origen PEMEX COSOLEACAQUE y se marcó el checkbox
+        $originName = '';
+        if (!empty($validated['origin_id'])) {
+            $originObj = ShipmentOrigin::find($validated['origin_id']);
+            $originName = mb_strtoupper(trim((string) ($originObj?->name ?? '')), 'UTF-8');
+        }
+        $shouldCancelAfterCreate = $isAmmoniaOrder
+            && $request->boolean('cancel_after_create')
+            && str_contains($originName, 'PEMEX COSOLEACAQUE');
+
+        if ($shouldCancelAfterCreate) {
+            $order->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+            ]);
+        }
 
         // Sync Sales Order for pre-calculated totals (especially for ENVASADO)
         $salesOrder->syncLoadedQuantity();
 
         if ($firstAssignment) {
             $firstAssignment->update(['shipment_order_id' => $order->id]);
+        }
+
+        $isFullPipa = str_contains($unitTypeToCheck, 'FULL') && str_contains($unitTypeToCheck, 'PIPA');
+        if (!$request->filled('first_order_id') && $exitOp && $isFullPipa) {
+            return redirect()->route('documentation.create', [
+                'auto_operator_id' => $exitOp->id,
+                'first_order_id' => $order->id,
+            ])->with('success', '1ra Parte guardada (' . $order->folio . '). Capture los datos de la 2da Parte.');
         }
 
         if ($exitOp && !$isAmmoniaOrder) {
@@ -490,7 +522,11 @@ class DocumentationController extends Controller
             }
         }
 
-        return redirect()->route('documentation.orders.print', $order->id)->with('success', 'Orden de Embarque creada correctamente.');
+        $successMessage = $shouldCancelAfterCreate
+            ? 'Orden de Embarque creada y cancelada correctamente.'
+            : 'Orden de Embarque creada correctamente.';
+
+        return redirect()->route('documentation.orders.print', $order->id)->with('success', $successMessage);
     }
 
     // --- Moved Functionality from APT ---
@@ -701,13 +737,15 @@ class DocumentationController extends Controller
                         }
                     }
 
-                    // Sólo en FULL: emparejar si existe una OE activa para la MISMA Orden de Venta y misma parte/remolque
-                    if (!$matchedOe && $isFullUnit && $activeOrders->isNotEmpty()) {
+                    // Emparejar si existe una OE activa para la MISMA Orden de Venta (y misma parte/remolque en FULL)
+                    if (!$matchedOe && $activeOrders->isNotEmpty()) {
                         $matchedOe = $activeOrders
                             ->whereNotIn('id', $usedOrderIds)
-                            ->first(function ($oe) use ($partTrailer, $a) {
-                                return (string) $oe->sales_order_id === (string) $a->sales_order_id &&
-                                    (empty($partTrailer) || strtoupper(trim($oe->trailer_plate ?? '')) === strtoupper(trim($partTrailer)));
+                            ->first(function ($oe) use ($isFullUnit, $partTrailer, $a) {
+                                $sameSo = (string) $oe->sales_order_id === (string) $a->sales_order_id;
+                                if (!$sameSo) return false;
+                                if (!$isFullUnit) return true;
+                                return empty($partTrailer) || strtoupper(trim($oe->trailer_plate ?? '')) === strtoupper(trim($partTrailer));
                             });
                         if ($matchedOe) {
                             $a->update(['shipment_order_id' => $matchedOe->id]);
@@ -732,13 +770,13 @@ class DocumentationController extends Controller
                         'client_id' => $a->salesOrder?->client_id,
                         'client_name' => $a->salesOrder?->client?->business_name,
                         'product_name' => $a->salesOrder?->product?->name,
-                        'is_documented' => $isFullUnit && (bool) $matchedOe,
-                        'documented_folio' => $isFullUnit ? $matchedOe?->folio : null,
+                        'is_documented' => (bool) $matchedOe,
+                        'documented_folio' => $matchedOe?->folio,
                     ];
                 })->values();
 
                 $hasPendingAssignments = $mappedAssignments->contains('is_documented', false);
-                $allDocumented = $isFullUnit && $mappedAssignments->isNotEmpty() && !$hasPendingAssignments;
+                $allDocumented = $mappedAssignments->isNotEmpty() && !$hasPendingAssignments;
 
                 // Seleccionar por defecto la primera asignación NO documentada (null si todas ya fueron documentadas)
                 $defaultMapped = $mappedAssignments->firstWhere('is_documented', false);
@@ -1298,6 +1336,7 @@ class DocumentationController extends Controller
     public function editOrder(Request $request, $id)
     {
         $order = ShipmentOrder::with(['client', 'sales_order.client', 'product'])->findOrFail($id);
+        $isDestared = $order->loadingOrders()->where('destare_status', 'completed')->exists();
 
         // Prevent editing if closed/completed? Usually allowed but with caution.
         // For now, allow edit unless cancelled maybe.
@@ -1309,6 +1348,7 @@ class DocumentationController extends Controller
             'order' => $order->toArray() + [
                 'product_text' => $order->getAttributes()['product'] ?? null,
                 'sacks_count_raw' => $order->getAttributes()['sacks_count'] ?? null,
+                'is_destared' => $isDestared,
             ],
             'queryParams' => $request->only(['search', 'status', 'page']),
             'clients' => Client::orderBy('business_name')->get()->map(function ($client) {
@@ -1341,6 +1381,16 @@ class DocumentationController extends Controller
     public function updateOrder(Request $request, $id)
     {
         $order = ShipmentOrder::findOrFail($id);
+
+        if ($order->loadingOrders()->where('destare_status', 'completed')->exists()) {
+            $qrFertinal = $request->input('qr_fertinal');
+            $order->update([
+                'qr_fertinal' => is_string($qrFertinal) && trim($qrFertinal) !== '' ? strtoupper(trim($qrFertinal)) : null,
+            ]);
+
+            return redirect()->route('documentation.orders.print', $order->id)
+                ->with('success', 'Código QR Fertinal actualizado correctamente.');
+        }
 
         $validated = $request->validate([
             'folio' => 'required|unique:shipment_orders,folio,' . $id,
@@ -1865,7 +1915,7 @@ class DocumentationController extends Controller
         };
 
         // Helper: resolve real-time process status
-        $resolveProcessStatus = function (ShipmentOrder $order, $timing, $ticket, $inPlant, $warehouse) {
+        $resolveProcessStatus = function (ShipmentOrder $order, $timing, $ticket, $inPlant, $warehouse, bool $isAmmonia = false) {
             $isCompleted = !$timing['is_pending'];
 
             if ($isCompleted) {
@@ -1889,23 +1939,24 @@ class DocumentationController extends Controller
             // In Plant cases
             $hasLoadedFinished = !empty($order->loading_finished_at) || $order->status === 'loaded';
             $isLoading = ($order->status === 'loading' || !empty($order->loaded_at) || !empty($order->lot_id)) && !$hasLoadedFinished;
+            $location = $isAmmonia ? 'Llenadera' : $warehouse;
 
             if ($hasLoadedFinished) {
-                $whLabel = ($warehouse !== 'N/A') ? " ({$warehouse})" : "";
+                $whLabel = ($location !== 'N/A') ? " ({$location})" : "";
                 return [
                     'stage' => 'loaded',
                     'label' => 'Cargado' . $whLabel,
-                    'detail' => 'Carga completada' . ($warehouse !== 'N/A' ? " en {$warehouse}" : "") . '. Esperando pesaje de salida (destare).',
+                    'detail' => 'Carga completada' . ($location !== 'N/A' ? " en {$location}" : "") . '. Esperando pesaje de salida (destare).',
                     'color' => 'blue',
                 ];
             }
 
             if ($isLoading) {
-                $whLabel = ($warehouse !== 'N/A') ? " ({$warehouse})" : "";
+                $whLabel = ($location !== 'N/A') ? " ({$location})" : "";
                 return [
                     'stage' => 'loading',
                     'label' => 'Cargando' . $whLabel,
-                    'detail' => 'En proceso de carga' . ($warehouse !== 'N/A' ? " en {$warehouse}" : "") . '.',
+                    'detail' => 'En proceso de carga' . ($location !== 'N/A' ? " en {$location}" : "") . '.',
                     'color' => 'indigo',
                 ];
             }
@@ -1913,11 +1964,11 @@ class DocumentationController extends Controller
             // Has registered tare weight ticket in scale (waiting for warehouse load)
             $hasTareTicket = ($ticket && $ticket->weighing_status !== 'cancelled' && (!empty($ticket->weigh_in_at) || !empty($ticket->tare_weight)));
             if ($hasTareTicket) {
-                $whLabel = ($warehouse !== 'N/A') ? " ({$warehouse})" : "";
+                $whLabel = (!$isAmmonia && $warehouse !== 'N/A') ? " ({$warehouse})" : "";
                 return [
                     'stage' => 'tared',
                     'label' => 'Tara Registrada' . $whLabel,
-                    'detail' => 'Pesaje de entrada (tara) registrado en báscula. Esperando inicio de carga en almacén.',
+                    'detail' => 'Pesaje de entrada (tara) registrado en báscula. Esperando inicio de carga en ' . ($isAmmonia ? 'llenadera' : 'almacén') . '.',
                     'color' => 'purple',
                 ];
             }
@@ -1966,8 +2017,10 @@ class DocumentationController extends Controller
                 $unitType .= " ({$partLabel})";
             }
 
+            $productName = $resolveProduct($order);
+            $isAmmonia = $this->isAmmoniaOrderData($order->sales_order, $productName, $order->folio);
             $wh = $resolveWarehouse($order);
-            $processStatus = $resolveProcessStatus($order, $timing, $ticket, $inPlant, $wh);
+            $processStatus = $resolveProcessStatus($order, $timing, $ticket, $inPlant, $wh, $isAmmonia);
 
             $trailerPlate = $order->trailer_plate;
             if (empty($trailerPlate) || $trailerPlate === 'N/A') {
@@ -1993,8 +2046,8 @@ class DocumentationController extends Controller
                 'transport_company' => $order->transport_company ?? 'N/A',
                 'lot'               => $resolveLot($order),
                 'client'            => $order->client?->business_name ?? 'N/A',
-                'warehouse'         => $wh,
-                'product'           => $resolveProduct($order),
+                'warehouse'         => ($isAmmonia && $wh !== 'N/A') ? 'Llenadera' : $wh,
+                'product'           => $productName,
                 'presentation'      => $order->presentation ?? 'N/A',
                 'programmed_tons'   => (float) ($order->programmed_tons ?? 0),
                 'is_pending'        => $timing['is_pending'],

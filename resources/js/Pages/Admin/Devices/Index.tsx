@@ -12,6 +12,9 @@ import {
     Globe,
     Clock,
     User as UserIcon,
+    Ban,
+    ShieldCheck,
+    Power,
 } from "lucide-react";
 import Pagination from "@/Components/Pagination";
 import { useState, useEffect } from "react";
@@ -40,7 +43,7 @@ export default function Index({
 }: {
     auth: any;
     devices: any;
-    stats: { total: number; online: number; desktop: number; mobile: number };
+    stats: { total: number; online: number; banned: number; desktop: number; mobile: number };
     filters: { search?: string };
 }) {
     const [searchTerm, setSearchTerm] = useState(filters.search || "");
@@ -56,6 +59,106 @@ export default function Index({
             );
         }
     }, [debouncedSearch]);
+
+    const handleKillSession = (device: any) => {
+        Swal.fire({
+            title: "¿Matar conexión?",
+            text: `Se cerrará la sesión de ${device.user?.name || device.ip_address || "este dispositivo"} inmediatamente.`,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#f59e0b",
+            cancelButtonColor: "#6b7280",
+            confirmButtonText: "Sí, cerrar conexión",
+            cancelButtonText: "Cancelar",
+            reverseButtons: true,
+            customClass: { popup: "rounded-2xl" },
+        }).then((result) => {
+            if (result.isConfirmed) {
+                router.patch(route("admin.devices.kill-session", device.id), {}, {
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        Swal.fire({
+                            title: "Conexión cerrada",
+                            text: "El dispositivo fue desconectado.",
+                            icon: "success",
+                            timer: 1800,
+                            showConfirmButton: false,
+                            customClass: { popup: "rounded-2xl" },
+                        });
+                    },
+                });
+            }
+        });
+    };
+
+    const handleToggleBan = (device: any) => {
+        if (device.is_banned) {
+            Swal.fire({
+                title: "¿Quitar veto al dispositivo?",
+                text: `El dispositivo (${device.ip_address || "sin IP"}) podrá volver a acceder al sistema.`,
+                icon: "question",
+                showCancelButton: true,
+                confirmButtonColor: "#10b981",
+                cancelButtonColor: "#6b7280",
+                confirmButtonText: "Sí, quitar veto",
+                cancelButtonText: "Cancelar",
+                reverseButtons: true,
+                customClass: { popup: "rounded-2xl" },
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    router.patch(route("admin.devices.toggle-ban", device.id), {}, {
+                        preserveScroll: true,
+                        onSuccess: () => {
+                            Swal.fire({
+                                title: "Veto removido",
+                                text: "El dispositivo ya puede conectarse.",
+                                icon: "success",
+                                timer: 1800,
+                                showConfirmButton: false,
+                                customClass: { popup: "rounded-2xl" },
+                            });
+                        },
+                    });
+                }
+            });
+            return;
+        }
+
+        Swal.fire({
+            title: "¿Vetar dispositivo?",
+            text: `Se cerrará su sesión y se bloqueará el acceso de ${device.user?.name || device.ip_address || "este dispositivo"} al sistema.`,
+            input: "text",
+            inputPlaceholder: "Motivo del veto (opcional)...",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#ef4444",
+            cancelButtonColor: "#6b7280",
+            confirmButtonText: "Sí, vetar dispositivo",
+            cancelButtonText: "Cancelar",
+            reverseButtons: true,
+            customClass: { popup: "rounded-2xl" },
+        }).then((result) => {
+            if (result.isConfirmed) {
+                router.patch(
+                    route("admin.devices.toggle-ban", device.id),
+                    { reason: result.value || "" },
+                    {
+                        preserveScroll: true,
+                        onSuccess: () => {
+                            Swal.fire({
+                                title: "Dispositivo vetado",
+                                text: "Se bloqueó el acceso de este dispositivo.",
+                                icon: "success",
+                                timer: 1800,
+                                showConfirmButton: false,
+                                customClass: { popup: "rounded-2xl" },
+                            });
+                        },
+                    }
+                );
+            }
+        });
+    };
 
     const handleDelete = (device: any) => {
         Swal.fire({
@@ -83,15 +186,15 @@ export default function Index({
     };
 
     return (
-        <DashboardLayout user={auth.user} header="Dispositivos Conectados">
-            <Head title="Dispositivos Conectados" />
+        <DashboardLayout user={auth.user} header="Usuarios Conectados">
+            <Head title="Usuarios Conectados" />
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <Link
-                            href={route("admin.users.index")}
+                            href={route("admin.index")}
                             className="inline-flex items-center text-sm text-gray-500 hover:text-indigo-600 mb-2 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4 mr-1" />
@@ -99,10 +202,10 @@ export default function Index({
                         </Link>
                         <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2.5">
                             <Monitor className="w-7 h-7 text-indigo-600" />
-                            Dispositivos Conectados
+                            Usuarios y Dispositivos Conectados
                         </h1>
                         <p className="text-sm text-gray-500 mt-1">
-                            Historial de computadoras, celulares y navegadores que han accedido al sistema.
+                            Supervisa dispositivos conectados, cierra sesiones sospechosas o veta dispositivos.
                         </p>
                     </div>
 
@@ -116,7 +219,7 @@ export default function Index({
                 </div>
 
                 {/* Stats */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
@@ -125,6 +228,16 @@ export default function Index({
                             <Wifi className="w-5 h-5 text-emerald-500" />
                         </div>
                         <p className="text-2xl font-bold text-emerald-600 mt-2">{stats.online}</p>
+                    </div>
+
+                    <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                Vetados
+                            </span>
+                            <Ban className="w-5 h-5 text-red-500" />
+                        </div>
+                        <p className="text-2xl font-bold text-red-600 mt-2">{stats.banned}</p>
                     </div>
 
                     <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
@@ -197,7 +310,7 @@ export default function Index({
                                         Última Conexión
                                     </th>
                                     <th className="px-5 py-3.5 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                        Acción
+                                        Acciones
                                     </th>
                                 </tr>
                             </thead>
@@ -210,9 +323,31 @@ export default function Index({
                                     </tr>
                                 ) : (
                                     devices.data.map((device: any) => (
-                                        <tr key={device.id} className="hover:bg-gray-50/70 transition-colors">
+                                        <tr
+                                            key={device.id}
+                                            className={`transition-colors ${
+                                                device.is_banned
+                                                    ? "bg-red-50/40 hover:bg-red-50/70"
+                                                    : "hover:bg-gray-50/70"
+                                            }`}
+                                        >
                                             <td className="px-5 py-4 whitespace-nowrap">
-                                                {device.is_online ? (
+                                                {device.is_banned ? (
+                                                    <div>
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
+                                                            <Ban className="w-3.5 h-3.5" />
+                                                            Vetado
+                                                        </span>
+                                                        {device.ban_reason && (
+                                                            <div
+                                                                className="text-[11px] text-red-600 mt-1 max-w-[160px] truncate"
+                                                                title={device.ban_reason}
+                                                            >
+                                                                {device.ban_reason}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ) : device.is_online ? (
                                                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                                                         En línea
@@ -228,8 +363,13 @@ export default function Index({
                                             <td className="px-5 py-4 whitespace-nowrap">
                                                 {device.user ? (
                                                     <div>
-                                                        <div className="text-sm font-semibold text-gray-900">
+                                                        <div className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
                                                             {device.user.name}
+                                                            {device.is_current && (
+                                                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-700">
+                                                                    Este equipo
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <div className="text-xs text-gray-500">
                                                             {device.user.email}
@@ -297,13 +437,47 @@ export default function Index({
                                             </td>
 
                                             <td className="px-5 py-4 whitespace-nowrap text-right">
-                                                <button
-                                                    onClick={() => handleDelete(device)}
-                                                    className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                                    title="Eliminar registro"
-                                                >
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
+                                                <div className="inline-flex items-center gap-1">
+                                                    {!device.is_current && (
+                                                        <>
+                                                            <button
+                                                                onClick={() => handleKillSession(device)}
+                                                                className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                                                title="Matar conexión (cerrar sesión)"
+                                                            >
+                                                                <Power className="w-4 h-4" />
+                                                            </button>
+
+                                                            <button
+                                                                onClick={() => handleToggleBan(device)}
+                                                                className={`p-2 rounded-lg transition-colors ${
+                                                                    device.is_banned
+                                                                        ? "text-emerald-600 hover:bg-emerald-50"
+                                                                        : "text-red-600 hover:bg-red-50"
+                                                                }`}
+                                                                title={
+                                                                    device.is_banned
+                                                                        ? "Quitar veto al dispositivo"
+                                                                        : "Vetar dispositivo"
+                                                                }
+                                                            >
+                                                                {device.is_banned ? (
+                                                                    <ShieldCheck className="w-4 h-4" />
+                                                                ) : (
+                                                                    <Ban className="w-4 h-4" />
+                                                                )}
+                                                            </button>
+                                                        </>
+                                                    )}
+
+                                                    <button
+                                                        onClick={() => handleDelete(device)}
+                                                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                        title="Eliminar registro"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))

@@ -3062,48 +3062,20 @@ class WeightTicketController extends Controller
                     ]);
                 }
 
-                // Mark source as transferred and cancel active ticket if not yet destared
-                $cancelledTicketsCount = 0;
-                $hasCompletedTicket = $this->orderHasCompletedTicket($source);
-
-                $sourceUpdates = [
+                // Mark source as transferred without cancelling its ticket, loading orders, or shipment order
+                $source->update([
                     'transpaleo_to_order_id' => $destination->id,
                     'transpaleo_at' => $now,
                     'transpaleo_by' => auth()->id(),
-                ];
-
-                if (!$hasCompletedTicket) {
-                    $loadingOrderIds = \App\Models\LoadingOrder::where('shipment_order_id', $source->id)->pluck('id');
-
-                    $cancelledTicketsCount = WeightTicket::where(function ($q) use ($source, $loadingOrderIds) {
-                        $q->where('shipment_order_id', $source->id);
-                        if ($loadingOrderIds->isNotEmpty()) {
-                            $q->orWhereIn('loading_order_id', $loadingOrderIds);
-                        }
-                    })
-                        ->where('weighing_status', 'in_progress')
-                        ->update(['weighing_status' => 'cancelled']);
-
-                    \App\Models\LoadingOrder::where('shipment_order_id', $source->id)
-                        ->where('status', '!=', 'completed')
-                        ->update(['status' => 'cancelled']);
-
-                    $sourceUpdates['status'] = 'cancelled';
-                }
-
-                $source->update($sourceUpdates);
+                ]);
 
                 return [
                     'source_folio' => $source->folio,
                     'destination_folio' => $destination->folio,
-                    'cancelled_tickets' => $cancelledTicketsCount,
                 ];
             });
 
             $msg = "Transpaleo realizado: muestras transferidas de OE {$result['source_folio']} a OE {$result['destination_folio']}.";
-            if ($result['cancelled_tickets'] > 0) {
-                $msg .= " El ticket pendiente de la OE origen fue cancelado.";
-            }
 
             return redirect()->route('scale.transpaleo', ['scale_id' => $request->input('scale_id', 1)])
                 ->with('success', $msg);

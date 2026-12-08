@@ -460,6 +460,12 @@ export default function Edit({
     };
 
     const runSubmit = () => {
+        if (order.is_destared) {
+            setClientErrors({});
+            put(route("documentation.update", order.id));
+            return;
+        }
+
         // Strict Block: Do not allow submission if there's a duplicate Carta Porte warning
         if (cartaPorteWarning) {
             Swal.fire({
@@ -545,6 +551,7 @@ export default function Edit({
                     </div>
 
                     <form onSubmit={submit} onKeyDown={handleFormKeyDown} className="p-8">
+                        <fieldset disabled={Boolean(order.is_destared)} className={order.is_destared ? "opacity-70 pointer-events-none select-none" : ""}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                             {/* SECTION: Información General */}
                             <div className="md:col-span-2">
@@ -962,28 +969,32 @@ export default function Edit({
                                             </div>
                                         )}
                                     </div>
-
-                                    {data.client_name?.toUpperCase().includes("AGROINDUSTRIAS DEL BALSAS") && data.consigned_to?.toUpperCase().includes("SADER") && (
-                                        <div className="md:col-span-2 bg-green-50 p-4 rounded-xl border-2 border-green-200">
-                                            <label className="block text-sm font-bold text-green-800 mb-1 flex items-center">
-                                                <Search className="w-4 h-4 mr-1" />
-                                                QR Fertinal (Opcional)
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={data.qr_fertinal}
-                                                onChange={(e) => setData("qr_fertinal", e.target.value)}
-                                                placeholder="Ingrese Folio QR Fertinal..."
-                                                className="w-full rounded-lg border-green-300 shadow-sm focus:border-green-500 focus:ring-green-500 py-2.5 px-3 uppercase font-black text-green-900 bg-white"
-                                            />
-                                            <p className="text-[10px] text-green-600 mt-1 italic">
-                                                * Este campo solo es visible para Fertinal en presentación Envasado consignado a SADER.
-                                            </p>
-                                        </div>
-                                    )}
                                 </>
                             )}
+                        </div>
+                        </fieldset>
 
+                        {data.presentation === "ENVASADO" && data.client_name?.toUpperCase().includes("AGROINDUSTRIAS DEL BALSAS") && data.consigned_to?.toUpperCase().includes("SADER") && (
+                            <div className="my-6 bg-green-50 p-4 rounded-xl border-2 border-green-300">
+                                <label className="block text-sm font-bold text-green-800 mb-1 flex items-center">
+                                    <Search className="w-4 h-4 mr-1" />
+                                    QR Fertinal (Opcional)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={data.qr_fertinal}
+                                    onChange={(e) => setData("qr_fertinal", e.target.value)}
+                                    placeholder="Ingrese Folio QR Fertinal..."
+                                    className="w-full rounded-lg border-green-300 shadow-sm focus:border-green-500 focus:ring-green-500 py-2.5 px-3 uppercase font-black text-green-900 bg-white"
+                                />
+                                <p className="text-[10px] text-green-600 mt-1 italic">
+                                    * Este campo solo es visible para Fertinal en presentación Envasado consignado a SADER.
+                                </p>
+                            </div>
+                        )}
+
+                        <fieldset disabled={Boolean(order.is_destared)} className={order.is_destared ? "opacity-70 pointer-events-none select-none" : ""}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                             <OriginDropdown
                                 value={data.origin_id}
                                 initialOrigins={origins}
@@ -1130,6 +1141,7 @@ export default function Edit({
                             </div>
 
                         </div>
+                        </fieldset>
 
                         <div className="mt-10 pt-6 border-t border-gray-100 flex flex-col md:flex-row justify-between items-center gap-6">
                             <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
@@ -1147,6 +1159,7 @@ export default function Edit({
                                         </label>
                                         <select
                                             name="scale_operator_id"
+                                            disabled={Boolean(order.is_destared)}
                                             value={data.scale_operator_id}
                                             onChange={(e) => {
                                                 const val = e.target.value;
@@ -1176,8 +1189,8 @@ export default function Edit({
                             <div className="w-full md:w-auto flex justify-end">
                                 <button
                                     type="submit"
-                                    disabled={processing}
-                                    className="w-full md:w-auto inline-flex items-center justify-center px-8 py-3.5 border border-transparent text-sm font-bold rounded-md shadow-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 transition-all transform hover:-translate-y-0.5"
+                                    disabled={processing || (Boolean(order.is_destared) && !(data.client_name?.toUpperCase().includes("AGROINDUSTRIAS DEL BALSAS") && data.consigned_to?.toUpperCase().includes("SADER")))}
+                                    className="w-full md:w-auto inline-flex items-center justify-center px-8 py-3.5 border border-transparent text-sm font-bold rounded-md shadow-lg text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-indigo-200 transition-all transform hover:-translate-y-0.5"
                                 >
                                     <Save className="w-5 h-5 mr-2" />
                                     {processing ? "Guardando..." : "GUARDAR CAMBIOS"}

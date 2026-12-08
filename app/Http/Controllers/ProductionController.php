@@ -38,7 +38,7 @@ class ProductionController extends Controller
         return response()->json([
             'success' => true,
             'history' => $this->getLlenaderasHistory(),
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     private function findOrderByIdentifier(string $rawIdentifier): ?ShipmentOrder
@@ -395,10 +395,11 @@ class ProductionController extends Controller
             'loading_percentage' => $percentage,
         ]);
 
+        LlenaderasHistory::where('shipment_order_id', $order->id)->update([
+            'loading_percentage' => $percentage,
+        ]);
         if ($history) {
-            $history->update([
-                'loading_percentage' => $percentage,
-            ]);
+            $history->refresh();
         }
 
         $formatted = $this->formatProcessHistoryItemDirect($order->fresh(['items.product', 'lot', 'sales_order.product']), $history?->fresh(['lot']));

@@ -139,12 +139,6 @@ export default function Transpaleo({
     const handleConfirmTranspaleo = () => {
         if (!selectedSource || !selectedDest) return;
 
-        const cancelNote = !selectedSource.has_completed_ticket
-            ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 text-left">
-                <b>Nota:</b> La OE Origen (<b>${selectedSource.folio}</b>) no ha destarado; su ticket activo será <b>cancelado</b> y saldrá de Unidades en Planta.
-               </div>`
-            : "";
-
         Swal.fire({
             title: "¿Confirmar Traspaleo de Muestras?",
             html: `
@@ -155,7 +149,6 @@ export default function Transpaleo({
                         <div><b>OE Destino:</b> ${selectedDest.folio} (${selectedDest.operator_name})</div>
                         <div class="mt-1 text-gray-500">${selectedSource.product} · ${selectedSource.sacks_count} · Tipo: ${selectedSource.bag_type}</div>
                     </div>
-                    ${cancelNote}
                 </div>
             `,
             icon: "question",

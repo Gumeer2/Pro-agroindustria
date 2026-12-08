@@ -1034,6 +1034,35 @@ export default function ShipmentProcess({
         (typeof window !== "undefined" && (window.location.pathname.includes("estibadores") || window.location.href.includes("estibadores")))
     );
 
+    const assignedAssistantNamesForWarehouse = useMemo(() => {
+        if (!isEstibadorUser) return null;
+        if (!Array.isArray(warehouse_bagging_machines)) return [];
+
+        const names: string[] = [];
+        for (const c of warehouse_bagging_machines) {
+            const cNum = c.warehouse_number || normalizeWarehouseNumber(c.warehouse);
+            if (cNum === selectedWarehouseId) {
+                if ((selectedWarehouseId === 4 || selectedWarehouseId === 5) && selectedCubicle !== null && c.cubicle) {
+                    const cubNum = parseInt(String(c.cubicle).replace(/\D+/g, ""), 10);
+                    if (!isNaN(cubNum) && cubNum !== selectedCubicle) continue;
+                }
+                const name = (c.assistant_name || "").trim();
+                if (name) names.push(name);
+            }
+        }
+        return Array.from(new Set(names));
+    }, [isEstibadorUser, warehouse_bagging_machines, selectedWarehouseId, selectedCubicle]);
+
+    useEffect(() => {
+        if (!isEstibadorUser || !assignedAssistantNamesForWarehouse) return;
+        if (!loadingAssistant) return;
+        const norm = loadingAssistant.trim().toUpperCase();
+        const isAllowed = assignedAssistantNamesForWarehouse.some((n) => n.trim().toUpperCase() === norm);
+        if (!isAllowed) {
+            setLoadingAssistant("");
+        }
+    }, [isEstibadorUser, assignedAssistantNamesForWarehouse, loadingAssistant]);
+
     const isStowagePlanCompleted = (row: any): boolean => {
         if (!row) return false;
         if (row.stowage_plan_status === "completed") return true;
@@ -1102,7 +1131,7 @@ export default function ShipmentProcess({
         const targetId = row?.id || row?.shipment_order_id || row?.history_id;
         if (!targetId) return;
         setVoboTargetOrder(row);
-        const wh = row?.warehouse || (selectedWarehouseId ? `Almacen ${selectedWarehouseId}` : "Almacen 1");
+        const wh = `Almacen ${selectedWarehouseId || 1}`;
         setVoboSelectedWarehouse(wh);
         const initLotId = row?.lot_id ? String(row.lot_id) : "";
         const matchedLot = lots.find(l => String(l.id) === initLotId);
@@ -2973,6 +3002,8 @@ export default function ShipmentProcess({
                                                 <LoadingAssistantDropdown
                                                     value={loadingAssistant}
                                                     initialAssistants={assistants}
+                                                    allowedNames={assignedAssistantNamesForWarehouse}
+                                                    emptyMessage={`Sin auxiliares asignados a Almacén 0${selectedWarehouseId}`}
                                                     onChange={(name) => setLoadingAssistant(name)}
                                                 />
 
@@ -3652,25 +3683,27 @@ export default function ShipmentProcess({
                                                                         <Scale className="w-3 h-3" />
                                                                         <span>Tomar Muestras ({samplingStatus.samplesCount}/{samplingStatus.targetSamples})</span>
                                                                     </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => handleOpenStowagePlan(row)}
-                                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition shrink-0 cursor-pointer"
-                                                                        title="Editar Nota de Estiba (GLS-AP-FO-002)"
-                                                                    >
-                                                                        <Pencil className="w-3 h-3" />
-                                                                        Editar
-                                                                    </button>
                                                                     {samplingStatus.samplesCount === 0 && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleDelete(row.id, row.folio)}
-                                                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs transition shrink-0 cursor-pointer"
-                                                                            title="Eliminar Nota de Estiba"
-                                                                        >
-                                                                            <Trash2 className="w-3 h-3" />
-                                                                            Eliminar
-                                                                        </button>
+                                                                        <>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleOpenStowagePlan(row)}
+                                                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition shrink-0 cursor-pointer"
+                                                                                title="Editar Nota de Estiba (GLS-AP-FO-002)"
+                                                                            >
+                                                                                <Pencil className="w-3 h-3" />
+                                                                                Editar
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleDelete(row.id, row.folio)}
+                                                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs transition shrink-0 cursor-pointer"
+                                                                                title="Eliminar Nota de Estiba"
+                                                                            >
+                                                                                <Trash2 className="w-3 h-3" />
+                                                                                Eliminar
+                                                                            </button>
+                                                                        </>
                                                                     )}
                                                                 </>
                                                             )
@@ -4145,36 +4178,13 @@ export default function ShipmentProcess({
                                             )}
                                         </p>
 
-                                        {/* Número de almacén */}
+                                        {/* Número de almacén (Automático según selección en Gestión de Embarques) */}
                                         <div>
                                             <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
                                                 Número de almacén <span className="text-rose-500">*</span>
                                             </label>
-                                            <div className="relative">
-                                                <select
-                                                    value={voboSelectedWarehouse}
-                                                    onChange={(e) => {
-                                                        const newWh = e.target.value;
-                                                        setVoboSelectedWarehouse(newWh);
-                                                        const currentLot = lots.find((l) => String(l.id) === voboSelectedLotId);
-                                                        if (currentLot && normalizeWarehouseNumber(currentLot.warehouse) !== normalizeWarehouseNumber(newWh)) {
-                                                            setVoboSelectedLotId("");
-                                                        }
-                                                        if (normalizeWarehouseNumber(newWh) !== 5) {
-                                                            setVoboSelectedCubicle("");
-                                                        }
-                                                    }}
-                                                    className="w-full appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-xs text-slate-800 font-bold shadow-xs focus:border-emerald-500 focus:ring-emerald-500"
-                                                >
-                                                    <option value="Almacen 1">Almacén 1</option>
-                                                    <option value="Almacen 2">Almacén 2</option>
-                                                    <option value="Almacen 3">Almacén 3</option>
-                                                    <option value="Almacen 4">Almacén 4</option>
-                                                    <option value="Almacen 5">Almacén 5</option>
-                                                </select>
-                                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
-                                                    <ChevronsUpDown className="w-4 h-4" />
-                                                </div>
+                                            <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 font-bold flex items-center justify-between">
+                                                <span>{`Almacén ${normalizeWarehouseNumber(voboSelectedWarehouse) || selectedWarehouseId || 1}`}</span>
                                             </div>
                                         </div>
 
@@ -4200,9 +4210,6 @@ export default function ShipmentProcess({
                                                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
                                                     Lote que cargará <span className="text-rose-500">*</span>
                                                 </label>
-                                                <span className="text-[10px] text-emerald-700 font-extrabold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                                                    Filtrado por {voboSelectedWarehouse || "Almacén"}
-                                                </span>
                                             </div>
                                             <div className="relative">
                                                 <select

@@ -266,12 +266,12 @@
     <script>
         (function () {
             try {
-                var BUNDLE_VER = 'v12.9-llenaderas-lock-percentage-when-not-loading';
+                var BUNDLE_VER = 'v13.7-surveillance-caseta-permissions';
                 if (window.localStorage && localStorage.getItem('proagro_bundle_ver') !== BUNDLE_VER) {
                     var base = window.location.pathname.indexOf('/Proagroindustria2') !== -1 ? '/Proagroindustria2' : '';
                     var assets = [
-                        base + '/build/assets/app-D5q4ghAA.js',
-                        base + '/build/assets/ShipmentProcess-O7ZvcmX0.js',
+                        base + '/build/assets/app-BrXJCwao.js',
+                        base + '/build/assets/ShipmentProcess-C1rAYJZ3.js',
                     ];
                     Promise.all(assets.map(function (u) {
                         return fetch(u, { cache: 'reload' }).catch(function () {});

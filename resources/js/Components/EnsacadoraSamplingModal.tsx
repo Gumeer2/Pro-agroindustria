@@ -1092,8 +1092,6 @@ export default function EnsacadoraSamplingModal({
                 let nextStreak = consecutiveOutCount;
 
                 if (!isOut) {
-                    nextStreak = 0;
-                    setConsecutiveOutCount(0);
                     saveSamplesToDatabase(updated, false, false);
 
                     Swal.fire({
@@ -1133,7 +1131,7 @@ export default function EnsacadoraSamplingModal({
                         Swal.fire({
                             icon: "error",
                             title: "Atención",
-                            text: `ALERTA: Segundo control consecutivo fuera de tolerancia a las ${updated.length} muestras (${diffText}).${netInfo}${avgInfo}. Si en el siguiente control de 10 muestras sigue fuera de tolerancia, la toma de muestras será BLOQUEADA automáticamente. Advertencia 2 de 2.`,
+                            text: `ALERTA: Segundo control fuera de tolerancia a las ${updated.length} muestras (${diffText}).${netInfo}${avgInfo}. Si en el siguiente control de 10 muestras vuelve a salir fuera de tolerancia, la toma de muestras será BLOQUEADA automáticamente. Advertencia 2 de 2.`,
                             confirmButtonColor: "#dc2626",
                             confirmButtonText: "Entendido",
                             customClass: { container: "!z-[999999]" },
@@ -1142,14 +1140,14 @@ export default function EnsacadoraSamplingModal({
                     } else if (nextStreak >= 3) {
                         setIsEndOfSamplingBlock(false);
                         setIsBlocked(true);
-                        setBlockReason(`3 controles consecutivos fuera de tolerancia (${diffText})`);
+                        setBlockReason(`3 controles fuera de tolerancia (${diffText})`);
                         saveSamplesToDatabase(updated, false, true);
                         Swal.fire({
                             icon: "error",
                             title: "Atención - Muestreo Bloqueado",
                             text: isEstibadorUser
-                                ? `ALERTA: Se han detectado 3 controles consecutivos fuera de tolerancia a las ${updated.length} muestras (${diffText}).${netInfo}${avgInfo}. La toma de muestras ha sido BLOQUEADA. El sistema permanece bloqueado hasta que el Supervisor PROAGRO autorice el desbloqueo.`
-                                : `ALERTA: Se han detectado 3 controles consecutivos fuera de tolerancia a las ${updated.length} muestras (${diffText}).${netInfo}${avgInfo}. La toma de muestras ha sido BLOQUEADA. Se requiere usuario y contraseña del Jefe de Almacén o Supervisor para desbloquear la captura.`,
+                                ? `ALERTA: Se han detectado 3 controles fuera de tolerancia a las ${updated.length} muestras (${diffText}).${netInfo}${avgInfo}. La toma de muestras ha sido BLOQUEADA. El sistema permanece bloqueado hasta que el Supervisor PROAGRO autorice el desbloqueo.`
+                                : `ALERTA: Se han detectado 3 controles fuera de tolerancia a las ${updated.length} muestras (${diffText}).${netInfo}${avgInfo}. La toma de muestras ha sido BLOQUEADA. Se requiere usuario y contraseña del Jefe de Almacén o Supervisor para desbloquear la captura.`,
                             confirmButtonColor: "#dc2626",
                             confirmButtonText: "Entendido",
                             allowOutsideClick: false,
@@ -1928,7 +1926,7 @@ export default function EnsacadoraSamplingModal({
                                                 <div className="flex items-center gap-2.5 text-xs font-bold">
                                                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                                                     <span>
-                                                        ⚠️ Advertencia de Tolerancia: Lleva <b>{consecutiveOutCount} de 2 alertas</b> consecutivas fuera de rango. A la 3ª alerta se bloqueará automáticamente la captura.
+                                                        ⚠️ Advertencia de Tolerancia: Lleva <b>{consecutiveOutCount} de 2 alertas</b> fuera de rango. A la 3ª alerta se bloqueará automáticamente la captura.
                                                     </span>
                                                 </div>
                                                 <span className="text-[11px] font-mono text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md font-semibold">

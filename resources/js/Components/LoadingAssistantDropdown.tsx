@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Check, ChevronsUpDown, Plus, Trash2, UserRound } from "lucide-react";
 import { Dialog, Listbox, Transition } from "@headlessui/react";
 import axios from "axios";
@@ -9,10 +9,12 @@ interface Assistant { id: number; name: string; }
 interface Props {
     value?: string;
     initialAssistants?: Assistant[];
+    allowedNames?: string[] | null;
+    emptyMessage?: string;
     onChange: (name: string) => void;
 }
 
-export default function LoadingAssistantDropdown({ value = "", initialAssistants = [], onChange }: Props) {
+export default function LoadingAssistantDropdown({ value = "", initialAssistants = [], allowedNames = null, emptyMessage, onChange }: Props) {
     const [assistants, setAssistants] = useState<Assistant[]>(initialAssistants);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [newName, setNewName] = useState("");
@@ -30,7 +32,17 @@ export default function LoadingAssistantDropdown({ value = "", initialAssistants
     useEffect(() => { fetchAssistants(); }, []);
     useEffect(() => { if (initialAssistants.length > 0) setAssistants(initialAssistants); }, [initialAssistants]);
 
-    const selected = assistants.find((assistant) => assistant.name === value);
+    const normalizedAllowed = useMemo(() => {
+        if (!allowedNames) return null;
+        return new Set(allowedNames.map((n) => n.trim().toUpperCase()).filter(Boolean));
+    }, [allowedNames]);
+
+    const visibleAssistants = useMemo(() => {
+        if (!normalizedAllowed) return assistants;
+        return assistants.filter((assistant) => normalizedAllowed.has(assistant.name.trim().toUpperCase()));
+    }, [assistants, normalizedAllowed]);
+
+    const selected = visibleAssistants.find((assistant) => assistant.name === value);
     const closeDialog = () => { setIsDialogOpen(false); setNewName(""); };
 
     const handleSave = async () => {
@@ -92,7 +104,7 @@ export default function LoadingAssistantDropdown({ value = "", initialAssistants
 
     return (
         <div className="relative mt-2">
-            <Listbox value={selected?.id || ""} onChange={(id) => onChange(assistants.find((item) => item.id === Number(id))?.name || "")}>
+            <Listbox value={selected?.id || ""} onChange={(id) => onChange(visibleAssistants.find((item) => item.id === Number(id))?.name || "")}>
                 <div className="relative">
                     <Listbox.Button className="relative w-full cursor-default rounded-xl border border-gray-200 bg-white px-4 py-3 pr-10 text-left font-semibold shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         <UserRound className="absolute left-4 top-3.5 h-5 w-5 text-gray-400" />
@@ -106,26 +118,32 @@ export default function LoadingAssistantDropdown({ value = "", initialAssistants
                                     <Plus className="mr-2 h-4 w-4" /> Agregar un Nuevo Auxiliar de Carga
                                 </button>
                             </li>
-                            {assistants.map((assistant) => (
-                                <Listbox.Option key={assistant.id} value={assistant.id} className={({ active }) => `relative cursor-default select-none py-2.5 pl-10 pr-3 flex items-center justify-between ${active ? "bg-indigo-600 text-white" : "text-gray-900"}`}>
-                                    {({ selected: isSelected, active }) => (
-                                        <>
-                                            <div className="flex items-center truncate">
-                                                {isSelected && <Check className={`absolute left-3 top-2.5 h-5 w-5 ${active ? "text-white" : "text-indigo-600"}`} />}
-                                                <span className={isSelected ? "font-bold truncate" : "font-normal truncate"}>{assistant.name}</span>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => handleDelete(assistant, e)}
-                                                className={`p-1 rounded transition cursor-pointer shrink-0 ${active ? "text-white/80 hover:text-white hover:bg-indigo-700" : "text-gray-400 hover:text-red-600 hover:bg-red-50"}`}
-                                                title={`Eliminar ${assistant.name}`}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        </>
-                                    )}
-                                </Listbox.Option>
-                            ))}
+                            {visibleAssistants.length === 0 ? (
+                                <li className="px-4 py-3 text-xs font-medium text-gray-500 italic text-center">
+                                    {emptyMessage || "No hay auxiliares disponibles"}
+                                </li>
+                            ) : (
+                                visibleAssistants.map((assistant) => (
+                                    <Listbox.Option key={assistant.id} value={assistant.id} className={({ active }) => `relative cursor-default select-none py-2.5 pl-10 pr-3 flex items-center justify-between ${active ? "bg-indigo-600 text-white" : "text-gray-900"}`}>
+                                        {({ selected: isSelected, active }) => (
+                                            <>
+                                                <div className="flex items-center truncate">
+                                                    {isSelected && <Check className={`absolute left-3 top-2.5 h-5 w-5 ${active ? "text-white" : "text-indigo-600"}`} />}
+                                                    <span className={isSelected ? "font-bold truncate" : "font-normal truncate"}>{assistant.name}</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => handleDelete(assistant, e)}
+                                                    className={`p-1 rounded transition cursor-pointer shrink-0 ${active ? "text-white/80 hover:text-white hover:bg-indigo-700" : "text-gray-400 hover:text-red-600 hover:bg-red-50"}`}
+                                                    title={`Eliminar ${assistant.name}`}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
+                                            </>
+                                        )}
+                                    </Listbox.Option>
+                                ))
+                            )}
                         </Listbox.Options>
                     </Transition>
                 </div>

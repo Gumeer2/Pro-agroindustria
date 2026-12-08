@@ -149,7 +149,10 @@ export default function Llenaderas({
     // Recargar historial
     const reloadHistory = async () => {
         try {
-            const res = await axios.get(route("production.llenaderas.history"));
+            const res = await axios.get(route("production.llenaderas.history"), {
+                params: { _t: Date.now() },
+                headers: { "Cache-Control": "no-cache" },
+            });
             if (res.data?.success && Array.isArray(res.data.history)) {
                 setHistory(res.data.history);
             }
@@ -275,9 +278,19 @@ export default function Llenaderas({
             });
 
             if (res.data?.success) {
+                if (res.data?.order) {
+                    const updatedOrder = res.data.order;
+                    setHistory((prev) =>
+                        prev.map((item) =>
+                            item.folio === updatedOrder.folio || item.id === updatedOrder.id
+                                ? { ...item, ...updatedOrder }
+                                : item
+                        )
+                    );
+                }
                 Swal.fire({
                     icon: "success",
-                    title: `Avance: ${pct}%`,
+                    title: `Avance: ${res.data?.percentage ?? pct}%`,
                     text: `Porcentaje de carga actualizado para la orden ${order.folio}.`,
                     timer: 1600,
                     showConfirmButton: false,

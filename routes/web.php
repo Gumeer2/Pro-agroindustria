@@ -382,10 +382,13 @@ Route::middleware('auth')->group(function () {
         Route::delete('/apt/attendance/{id}', [\App\Http\Controllers\AptAttendanceController::class, 'destroy'])->name('apt.attendance.destroy');
         // Admin Module
         Route::middleware(['role:Admin'])->prefix('admin')->name('admin.')->group(function () {
+            Route::get('/', fn () => Inertia::render('Admin/Index'))->name('index');
             Route::patch('users/{user}/toggle-block', [\App\Http\Controllers\Admin\AdminController::class , 'toggleBlock'])->name('users.toggle-block');
             Route::resource('users', \App\Http\Controllers\Admin\AdminController::class);
             Route::resource('roles', \App\Http\Controllers\Admin\RoleController::class);
             Route::get('devices', [\App\Http\Controllers\Admin\ConnectedDeviceController::class, 'index'])->name('devices.index');
+            Route::patch('devices/{device}/kill-session', [\App\Http\Controllers\Admin\ConnectedDeviceController::class, 'killSession'])->name('devices.kill-session');
+            Route::patch('devices/{device}/toggle-ban', [\App\Http\Controllers\Admin\ConnectedDeviceController::class, 'toggleBan'])->name('devices.toggle-ban');
             Route::delete('devices/{device}', [\App\Http\Controllers\Admin\ConnectedDeviceController::class, 'destroy'])->name('devices.destroy');
         }
         );

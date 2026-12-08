@@ -190,7 +190,29 @@ export default function Create({
         qr_fertinal: "",
         assignment_id: "" as string | number,
         first_order_id: first_order_id || "",
+        cancel_after_create: false,
     });
+
+    const [selectedOriginName, setSelectedOriginName] = useState<string>("");
+
+    const resolvedOriginName = useMemo(() => {
+        if (selectedOriginName) return selectedOriginName;
+        const found = origins.find((o) => String(o.id) === String(data.origin_id));
+        return found?.name || "";
+    }, [selectedOriginName, origins, data.origin_id]);
+
+    const showCancelOnCreateCheckbox = useMemo(() => {
+        const folioUpper = String(data.folio || "").trim().toUpperCase();
+        const isAmoFolio = /^PA\d{4}-AMO-/i.test(folioUpper) || folioUpper.includes("-AMO-");
+        const isPemexCosoleacaque = resolvedOriginName.trim().toUpperCase().includes("PEMEX COSOLEACAQUE");
+        return isAmoFolio && isPemexCosoleacaque;
+    }, [data.folio, resolvedOriginName]);
+
+    useEffect(() => {
+        if (!showCancelOnCreateCheckbox && data.cancel_after_create) {
+            setData("cancel_after_create", false);
+        }
+    }, [showCancelOnCreateCheckbox, data.cancel_after_create]);
 
     const [queryClient, setQueryClient] = useState("");
     const [qrInput, setQrInput] = useState(""); // Replaces queryOperator
@@ -349,15 +371,16 @@ export default function Create({
                 String(data.folio || "").toUpperCase().includes("-AMO-");
             const isAmmoniaOperatorFlow = isPipaUnit || isCurrentAmmonia;
 
-            // Validar si la unidad ya tiene todas sus asignaciones documentadas (SOLO APLICA SI ES FULL POR TIPO DE UNIDAD Y NO ES FLUJO AMONIACO)
+            // Validar si la unidad ya tiene todas sus asignaciones documentadas (aplica a todas las unidades no-Amoniaco según sus asignaciones)
+            const shouldValidateAssignments = !isAmmoniaOperatorFlow;
             const isFullUnit = !isAmmoniaOperatorFlow && Boolean(
                 selectedOperator.unit_type && selectedOperator.unit_type.toUpperCase().includes('FULL')
             );
 
             const hasAssignments = Boolean(selectedOperator.assignments && selectedOperator.assignments.length > 0);
-            const allAssignmentsDocumented = isFullUnit && hasAssignments && selectedOperator.assignments.every((a: any) => a.is_documented);
+            const allAssignmentsDocumented = shouldValidateAssignments && hasAssignments && selectedOperator.assignments.every((a: any) => a.is_documented);
 
-            if (isFullUnit && (selectedOperator.all_documented || allAssignmentsDocumented)) {
+            if (shouldValidateAssignments && hasAssignments && (selectedOperator.all_documented || allAssignmentsDocumented)) {
                 const folios = (selectedOperator.documented_folios && selectedOperator.documented_folios.length > 0)
                     ? selectedOperator.documented_folios.join(", ")
                     : (selectedOperator.assignments ? selectedOperator.assignments.map((a: any) => a.documented_folio).filter(Boolean).join(", ") : "");
@@ -508,10 +531,14 @@ export default function Create({
                 const selectedOp = exactMatch || operators[0];
                 if (selectedOp) {
                     handleOperatorSelect(selectedOp);
+                    const isPipaOp = String(selectedOp.unit_type || "").toUpperCase().includes("PIPA");
+                    const isFullOp = String(selectedOp.unit_type || "").toUpperCase().includes("FULL");
+                    const trailerParts = String(selectedOp.trailer_plate || "").split("/").map((s) => s.trim()).filter(Boolean);
                     setData((prev) => ({
                         ...prev,
-                        folio: default_folio || prev.folio,
+                        folio: isPipaOp ? ammoniaDefaultFolio : (default_folio || prev.folio),
                         carta_porte: "",
+                        trailer_plate: (isFullOp && trailerParts.length > 1) ? trailerParts[1] : prev.trailer_plate,
                         first_order_id: first_order_id || prev.first_order_id,
                     }));
                     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -593,7 +620,7 @@ export default function Create({
                 return !(f.startsWith("OV-AMO") || f.includes("-AMO") || p.includes("AMON") || p.includes("NH3") || p.includes("SERVICIO DE CARGA"));
             })
         );
-        const isAmmoniaFlow = isCurrentAmmonia || (isPipaUnit && !hasNonAmmoniaAssignment);
+        const isAmmoniaFlow = isPipaUnit && (isCurrentAmmonia || !hasNonAmmoniaAssignment);
 
         let defaultAsgId: string | number = "";
         let undocumentedCount = 0;
@@ -636,6 +663,17 @@ export default function Create({
         const autoFields: any = {
             assignment_id: defaultAsgId,
         };
+
+        if (!isPipaUnit && isCurrentAmmonia) {
+            autoFields.folio = default_folio || "";
+            autoFields.sales_order_id = "";
+            autoFields.client_id = "";
+            autoFields.client_name = "";
+            autoFields.rfc = "";
+            autoFields.address = "";
+            autoFields.product = "";
+            autoFields.balance = "";
+        }
 
         if (isAmmoniaFlow && !data.sales_order_id) {
             const ammoniaOrders = sales_orders.filter((s) => isAmmoniaSalesOrder(s));
@@ -805,6 +843,16 @@ export default function Create({
 
             const isAmo = isAmmoniaSalesOrder(so);
 
+            if (isAmo && data.unit_type && !String(data.unit_type).toUpperCase().includes("PIPA")) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Unidad no compatible",
+                    text: `La unidad ${data.unit_type} no puede cargar Amoniaco. Esta Orden de Venta es exclusiva para unidades PIPA o FULL PIPA.`,
+                    confirmButtonColor: "#4f46e5",
+                });
+                return;
+            }
+
             setData((data) => ({
                 ...data,
                 folio: isAmo
@@ -840,20 +888,22 @@ export default function Create({
         }
     };
 
-    // Solo mostrar las Órdenes de Venta que tiene asignadas (y pendientes de documentar) el operador escaneado, además de las OV de Amoniaco
+    // Solo mostrar las Órdenes de Venta que tiene asignadas (y pendientes de documentar) el operador escaneado, además de las OV de Amoniaco (solo si la unidad es PIPA / FULL PIPA)
     const filteredSalesOrders = useMemo(() => {
         if (!data.operator_id) {
             return sales_orders;
         }
+
+        const isPipaUnit = String(data.unit_type || "").toUpperCase().includes("PIPA");
 
         const activeAsgs = operatorAssignments.some((a) => !a.is_documented)
             ? operatorAssignments.filter((a) => !a.is_documented)
             : operatorAssignments;
 
         const list = sales_orders.filter((so) =>
-            isAmmoniaSalesOrder(so) ||
+            (isPipaUnit && isAmmoniaSalesOrder(so)) ||
             activeAsgs.some((a) => a.sales_order_id?.toString() === so.id.toString()) ||
-            (data.sales_order_id && so.id.toString() === data.sales_order_id.toString())
+            (data.sales_order_id && so.id.toString() === data.sales_order_id.toString() && (isPipaUnit || !isAmmoniaSalesOrder(so)))
         );
 
         activeAsgs.forEach((a) => {
@@ -868,8 +918,9 @@ export default function Create({
             }
         });
 
-        return list.length > 0 ? list : sales_orders;
-    }, [data.operator_id, data.sales_order_id, sales_orders, operatorAssignments]);
+        if (list.length > 0) return list;
+        return isPipaUnit ? sales_orders : sales_orders.filter((so) => !isAmmoniaSalesOrder(so));
+    }, [data.operator_id, data.unit_type, data.sales_order_id, sales_orders, operatorAssignments]);
 
     const validateForm = () => {
         const missing: string[] = [];
@@ -1028,13 +1079,19 @@ export default function Create({
             return;
         }
 
-        // Bloqueo estricto SOLO EN FULL: No permitir guardar si la asignación seleccionada ya está documentada (SOLO SI EL TIPO DE UNIDAD ES FULL)
-        const isFullUnit = Boolean(
-            (data.unit_type && data.unit_type.toUpperCase().includes('FULL')) ||
-            (selectedOperator?.unit_type && selectedOperator.unit_type.toUpperCase().includes('FULL'))
-        );
+        const currentSoSubmit = data.sales_order_id
+            ? sales_orders.find((s) => String(s.id) === String(data.sales_order_id))
+            : null;
+        const isCurrentAmmoniaSubmit =
+            isAmmoniaSalesOrder(currentSoSubmit) ||
+            String(data.product || "").toUpperCase().includes("AMON") ||
+            String(data.product || "").toUpperCase().includes("SERVICIO DE CARGA") ||
+            String(data.folio || "").toUpperCase().includes("-AMO-");
 
-        if (isFullUnit && operatorAssignments.length > 0) {
+        // Bloqueo estricto: No permitir guardar si la asignación seleccionada ya está documentada o no hay asignaciones pendientes (aplica a todas las unidades no-Amoniaco / no-Pipa)
+        const shouldValidateAssignmentsOnSubmit = !isPipaUnit && !isCurrentAmmoniaSubmit;
+
+        if (shouldValidateAssignmentsOnSubmit && operatorAssignments.length > 0) {
             const currentAsg = operatorAssignments.find((a) => String(a.id) === String(data.assignment_id || selectedAssignmentId));
             if (currentAsg && currentAsg.is_documented) {
                 Swal.fire({
@@ -1842,7 +1899,12 @@ export default function Create({
                                     initialOrigins={origins}
                                     onChange={(id) => {
                                         setData("origin_id", id);
+                                        const found = origins.find((o) => String(o.id) === String(id));
+                                        setSelectedOriginName(found?.name || "");
                                         clearClientError("origin_id");
+                                    }}
+                                    onSelect={(origin) => {
+                                        setSelectedOriginName(origin?.name || "");
                                     }}
                                     error={clientErrors.origin_id || errors.origin_id}
                                 />
@@ -1850,6 +1912,19 @@ export default function Create({
                                     <span className="text-xs text-red-500 mt-1 block font-bold">
                                         {clientErrors.origin_id || errors.origin_id}
                                     </span>
+                                )}
+                                {showCancelOnCreateCheckbox && (
+                                    <label className="mt-2.5 flex items-center gap-2.5 p-2.5 rounded-lg border border-red-200 bg-red-50/70 cursor-pointer select-none hover:bg-red-50 transition">
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(data.cancel_after_create)}
+                                            onChange={(e) => setData("cancel_after_create", e.target.checked)}
+                                            className="h-4 w-4 rounded border-red-300 text-red-600 focus:ring-red-500 cursor-pointer"
+                                        />
+                                        <span className="text-xs font-bold uppercase tracking-wide text-red-800">
+                                            CANCELAR ORDEN DE EMBARQUE
+                                        </span>
+                                    </label>
                                 )}
                             </div>
 

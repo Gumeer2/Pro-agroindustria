@@ -33,6 +33,13 @@ export default function Access({
     in_plant_count?: number;
     history: any;
 }) {
+    const userRoles: string[] = (auth?.user?.roles as string[]) || [];
+    const isCasetaOnly =
+        userRoles.includes("Vigilancia Caseta") &&
+        !userRoles.includes("Vigilancia Supervisor") &&
+        !userRoles.includes("Admin") &&
+        !userRoles.includes("admin");
+
     const [activeTab, setActiveTab] = useState<"scan" | "order_entry" | "pending">("scan");
     const [pendingLogs, setPendingLogs] = useState<any[]>(pending_logs);
     const [qrInput, setQrInput] = useState("");
@@ -1051,49 +1058,55 @@ export default function Access({
                                                             </span>
                                                         </td>
                                                         <td className="px-4 py-3.5 whitespace-nowrap text-center text-sm font-medium">
-                                                            <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
-                                                                <button
-                                                                    onClick={() => {
-                                                                        setPendingReasonModal(log);
-                                                                        setPendingReason(log.notes || "");
-                                                                    }}
-                                                                    title="Agregar Motivo de Espera"
-                                                                    className="text-white bg-amber-500 hover:bg-amber-600 border border-amber-500 px-3 py-2 rounded-xl transition-all shadow-sm font-black text-xs uppercase"
-                                                                >
-                                                                    Pendiente
-                                                                </button>
-                                                                <button
-                                                                    onClick={() =>
-                                                                        authorizeAccess(
-                                                                            log.id,
-                                                                            log.subject?.operator_name || log.subject?.name || "Operador"
-                                                                        )
-                                                                    }
-                                                                    className="text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 rounded-xl transition-all shadow-sm font-black text-xs uppercase inline-flex items-center"
-                                                                >
-                                                                    <CheckCircle className="w-4 h-4 mr-1.5" />
-                                                                    Autorizar
-                                                                </button>
-                                                                <button
-                                                                    onClick={() =>
-                                                                        denyAccess(
-                                                                            log.id,
-                                                                            log.subject?.operator_name || log.subject?.name || "Operador"
-                                                                        )
-                                                                    }
-                                                                    className="text-white bg-rose-600 hover:bg-rose-700 px-3 py-2 rounded-xl transition-all shadow-sm font-black text-xs uppercase inline-flex items-center"
-                                                                >
-                                                                    <XCircle className="w-4 h-4 mr-1.5" />
-                                                                    Denegar
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => deleteLog(log.id)}
-                                                                    title="Eliminar Registro"
-                                                                    className="text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 p-2 rounded-xl transition-all shadow-sm inline-flex items-center justify-center align-middle"
-                                                                >
-                                                                    <Trash2 className="w-4 h-4" />
-                                                                </button>
-                                                            </div>
+                                                            {!isCasetaOnly ? (
+                                                                <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            setPendingReasonModal(log);
+                                                                            setPendingReason(log.notes || "");
+                                                                        }}
+                                                                        title="Agregar Motivo de Espera"
+                                                                        className="text-white bg-amber-500 hover:bg-amber-600 border border-amber-500 px-3 py-2 rounded-xl transition-all shadow-sm font-black text-xs uppercase"
+                                                                    >
+                                                                        Pendiente
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            authorizeAccess(
+                                                                                log.id,
+                                                                                log.subject?.operator_name || log.subject?.name || "Operador"
+                                                                            )
+                                                                        }
+                                                                        className="text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 rounded-xl transition-all shadow-sm font-black text-xs uppercase inline-flex items-center"
+                                                                    >
+                                                                        <CheckCircle className="w-4 h-4 mr-1.5" />
+                                                                        Autorizar
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            denyAccess(
+                                                                                log.id,
+                                                                                log.subject?.operator_name || log.subject?.name || "Operador"
+                                                                            )
+                                                                        }
+                                                                        className="text-white bg-rose-600 hover:bg-rose-700 px-3 py-2 rounded-xl transition-all shadow-sm font-black text-xs uppercase inline-flex items-center"
+                                                                    >
+                                                                        <XCircle className="w-4 h-4 mr-1.5" />
+                                                                        Denegar
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() => deleteLog(log.id)}
+                                                                        title="Eliminar Registro"
+                                                                        className="text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 p-2 rounded-xl transition-all shadow-sm inline-flex items-center justify-center align-middle"
+                                                                    >
+                                                                        <Trash2 className="w-4 h-4" />
+                                                                    </button>
+                                                                </div>
+                                                            ) : (
+                                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500 border border-gray-200 uppercase">
+                                                                    Solo lectura
+                                                                </span>
+                                                            )}
                                                             {(log.status === "pending" || log.status === "rejected") && log.notes && (
                                                                 <div
                                                                     className={`text-xs font-bold mt-1 max-w-[220px] truncate uppercase mx-auto ${

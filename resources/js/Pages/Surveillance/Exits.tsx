@@ -738,6 +738,7 @@ export default function Exits({
                                 ) : (
                                     displayRows.map(({ rowKey, log, orders, isPendingLog, canExit, uncompletedOrders }) => {
                                         const isChecked = selectedRowKeys.includes(rowKey);
+                                        const allOrdersCancelled = orders.length > 0 && orders.every((o: any) => o.is_cancelled || o.status === "cancelled");
 
                                         return (
                                             <tr
@@ -750,17 +751,19 @@ export default function Exits({
                                                 <td className="px-2 py-2.5 text-center whitespace-nowrap w-10">
                                                     <input
                                                         type="checkbox"
-                                                        disabled={isPendingLog || orders.length === 0}
-                                                        checked={isChecked && !isPendingLog && orders.length > 0}
-                                                        onChange={() => !isPendingLog && orders.length > 0 && toggleSelectRow(rowKey)}
+                                                        disabled={isPendingLog || orders.length === 0 || allOrdersCancelled}
+                                                        checked={isChecked && !isPendingLog && orders.length > 0 && !allOrdersCancelled}
+                                                        onChange={() => !isPendingLog && orders.length > 0 && !allOrdersCancelled && toggleSelectRow(rowKey)}
                                                         className={`w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-gray-300 ${
-                                                            isPendingLog || orders.length === 0 ? "opacity-30 cursor-not-allowed bg-gray-100" : "cursor-pointer"
+                                                            isPendingLog || orders.length === 0 || allOrdersCancelled ? "opacity-30 cursor-not-allowed bg-gray-100" : "cursor-pointer"
                                                         }`}
                                                         title={
                                                             isPendingLog
                                                                 ? "Solo unidades dentro de planta pueden marcar salida"
                                                                 : orders.length === 0
                                                                 ? "Pendiente de escanear orden de embarque"
+                                                                : allOrdersCancelled
+                                                                ? "Sus órdenes están canceladas (solo cancelar entrada)"
                                                                 : "Seleccionar"
                                                         }
                                                     />
@@ -921,7 +924,7 @@ export default function Exits({
                                                 {/* Column 6: Actions */}
                                                 <td className="px-2 py-2.5 whitespace-nowrap text-center">
                                                     <div className="flex flex-col gap-1 items-stretch justify-center w-32 mx-auto">
-                                                        {!isPendingLog && orders.length > 0 && (
+                                                        {!isPendingLog && orders.length > 0 && !allOrdersCancelled && (
                                                             <>
                                                                 {!canExit ? (
                                                                     <button

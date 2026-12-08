@@ -426,6 +426,12 @@ export default function OperatorChecklist({
     checklists: ChecklistItem[];
     clients: ClientItem[];
 }) {
+    const userRoles: string[] = (auth?.user?.roles as string[]) || [];
+    const isCasetaOnly =
+        userRoles.includes("Vigilancia Caseta") &&
+        !userRoles.includes("Vigilancia Supervisor") &&
+        !userRoles.includes("Admin") &&
+        !userRoles.includes("admin");
     const { data, setData, post, processing, errors, reset } = useForm<{
         operator_name: string;
         economic_number: string;
@@ -946,6 +952,7 @@ export default function OperatorChecklist({
                 </div>
 
                 {/* Form Card: First-Time Operator Registration */}
+                {!isCasetaOnly && (
                 <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-6 sm:p-8">
                     <div className="flex items-center gap-3 mb-6">
                         <div className="p-3 rounded-2xl bg-emerald-100 text-emerald-700">
@@ -1129,6 +1136,7 @@ export default function OperatorChecklist({
                         </div>
                     </form>
                 </div>
+                )}
 
                 {/* Checklist Pending Operators Table */}
                 <div className="bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden">
