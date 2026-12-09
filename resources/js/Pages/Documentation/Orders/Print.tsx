@@ -65,12 +65,12 @@ export default function Print({ order, secondOrder }: Props) {
 
     useEffect(() => {
         if (order.folio) {
-            QRCode.toDataURL(order.folio, { width: 120, margin: 1 }, (err, url) => {
+            QRCode.toDataURL(order.folio, { width: 320, margin: 1 }, (err, url) => {
                 if (!err) setQrDataUrl(url);
             });
         }
         if (secondOrder?.folio) {
-            QRCode.toDataURL(secondOrder.folio, { width: 120, margin: 1 }, (err, url) => {
+            QRCode.toDataURL(secondOrder.folio, { width: 320, margin: 1 }, (err, url) => {
                 if (!err) setSecondQrDataUrl(url);
             });
         }
@@ -555,7 +555,7 @@ th, td {
                                             </div>
 
                                             {/* OBSERVATIONS & QR */}
-                                            <div className="flex gap-1.5 w-full box-border mt-1">
+                                            <div className="flex items-stretch gap-1.5 w-full box-border mt-1">
                                                 <div className="flex-1 min-w-0">
                                                     <table className="w-full h-full">
                                                         <thead>
@@ -564,7 +564,7 @@ th, td {
                                                             </tr>
                                                         </thead>
                                                         <tbody>
-                                                            <tr className="h-16">
+                                                            <tr className="h-28">
                                                                 <td className="align-top text-[8px] uppercase p-1.5 no-border border border-gray-400">
                                                                     {(() => {
                                                                         const isEnvasado = (currentOrder.presentation || "").toUpperCase() === "ENVASADO";
@@ -578,11 +578,11 @@ th, td {
                                                         </tbody>
                                                     </table>
                                                 </div>
-                                                <div className="w-20 h-20 border border-gray-400 flex flex-col items-center justify-center p-0.5 bg-white flex-shrink-0">
+                                                <div className="w-36 h-36 border border-gray-400 flex flex-col items-center justify-center p-0.5 bg-white flex-shrink-0">
                                                     {currentQrUrl ? (
                                                         <>
-                                                            <img src={currentQrUrl} alt="QR Folio" className="w-16 h-16 object-contain" />
-                                                            <span className="text-[6px] font-bold text-gray-400 uppercase tracking-tighter">SCAN OE</span>
+                                                            <img src={currentQrUrl} alt="QR Folio" className="w-32 h-32 object-contain" />
+                                                            <span className="text-[6px] font-bold text-gray-400 uppercase tracking-tighter leading-none">SCAN OE</span>
                                                         </>
                                                     ) : (
                                                         <div className="text-[6px] text-gray-300">...</div>

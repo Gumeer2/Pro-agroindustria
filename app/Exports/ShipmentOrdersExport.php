@@ -54,8 +54,13 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
                 'weight_ticket.lot',
                 'weight_ticket.weighmaster',
                 'weight_ticket.loadingOrder',
+                'weightTickets.lot',
+                'weightTickets.weighmaster',
+                'weightTickets.loadingOrder',
                 'creator',
                 'loadingOrders.weight_ticket.lot',
+                'loadingOrders.weight_ticket.weighmaster',
+                'loadingOrders.weight_ticket.loadingOrder',
                 'items.product',
                 'activeAdjustment.items.salesOrder.client',
             ]);
@@ -66,10 +71,6 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
                 $q->whereRaw("UPPER(TRIM(consigned_to)) = 'SADER'")
                     ->orWhere('consigned_to', 'SADER');
             });
-            // Only include records that have physically completed the weighing process
-            $query->whereHas('weight_ticket', function ($q) {
-                $q->whereNotNull('weigh_out_at');
-            });
         } else {
             $query->where(function ($q) {
                 // EXCLUDE SADER robustly
@@ -78,14 +79,10 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
                         ->orWhereNull('consigned_to');
                 });
             });
-            // V21: Only include records that have physically completed the weighing process for General Report too
-            $query->whereHas('weight_ticket', function ($q) {
-                $q->whereNotNull('weigh_out_at');
-            });
         }
 
         // Always exclude cancelled orders
-        $query->where('status', '!=', 'cancelled');
+        $query->where('shipment_orders.status', '!=', 'cancelled');
 
         // Active filters from UI
         // SADER report should IGNORE the search filter to ensure full daily availability
@@ -103,29 +100,27 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
         }
 
         // Operational Range Filter if provided
+        $range = null;
         if (!empty($this->filters['start_date']) && !empty($this->filters['end_date'])) {
             $range = OperationalTimeHelper::getOperationalRange($this->filters['start_date'], $this->filters['end_date']);
-
-            $query->whereHas('weight_ticket', function ($q2) use ($range) {
-                $q2->whereBetween('weigh_out_at', $range);
-            });
         } elseif (!empty($this->filters['date'])) {
             $range = OperationalTimeHelper::getOperationalRange($this->filters['date']);
-
-            $query->where(function ($q) use ($range, $isSader) {
-                if ($isSader) {
-                    // For SADER, filter ONLY by final weight out time (Completion)
-                    $q->whereHas('weight_ticket', function ($q2) use ($range) {
-                        $q2->whereBetween('weigh_out_at', $range);
-                    });
-                } else {
-                    // V21: General Report now only filters by completed weighing too
-                    $q->whereHas('weight_ticket', function ($q2) use ($range) {
-                        $q2->whereBetween('weigh_out_at', $range);
-                    });
-                }
-            });
         }
+
+        // Only include orders that actually have a completed (destared) and non-cancelled weight ticket
+        $ticketFilter = function ($q) use ($range) {
+            $q->where('weighing_status', 'completed')
+                ->whereNotNull('weigh_out_at');
+
+            if ($range !== null) {
+                $q->whereBetween('weigh_out_at', $range);
+            }
+        };
+
+        $query->where(function ($q) use ($ticketFilter) {
+            $q->whereHas('weightTickets', $ticketFilter)
+                ->orWhereHas('loadingOrders.weight_ticket', $ticketFilter);
+        });
 
         return $query->orderByDesc('shipment_orders.created_at');
     }
@@ -173,20 +168,22 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
     public function map($order): array
     {
         // Robust Ticket & LoadingOrder Resolution
-        // Goal: Find the ticket that actually has the lot assigned during Destare.
+        // Only consider completed (destared) and non-cancelled tickets
         $ticket = null;
         $loadingOrder = null;
 
-        // 1. Try to find a ticket with a lot within associated loading orders
+        $isCompletedTicket = function ($wt): bool {
+            return $wt && $wt->weighing_status === 'completed' && !empty($wt->weigh_out_at);
+        };
+
+        // 1. Try to find a completed ticket with a lot within associated loading orders
         foreach ($order->loadingOrders as $lo) {
-            if ($lo->weight_ticket) {
-                // If it has a lot, this is definitely our target
+            if ($isCompletedTicket($lo->weight_ticket)) {
                 if ($lo->weight_ticket->lot_id) {
                     $ticket = $lo->weight_ticket;
                     $loadingOrder = $lo;
                     break;
                 }
-                // Fallback to the first ticket found if none have a lot yet
                 if (!$ticket) {
                     $ticket = $lo->weight_ticket;
                     $loadingOrder = $lo;
@@ -194,11 +191,18 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
             }
         }
 
-        // 2. Fallback to the direct ticket if still no lot found
+        // 2. Fallback to direct completed tickets on the shipment order
         if (!$ticket || !$ticket->lot_id) {
-            if ($order->weight_ticket) {
-                $ticket = $order->weight_ticket;
-                // If this direct ticket has a lot, use it.
+            $completedDirect = $order->weightTickets
+                ->filter($isCompletedTicket)
+                ->sortByDesc('id');
+
+            $directWithLot = $completedDirect->first(fn ($wt) => !empty($wt->lot_id));
+            $directValid = $directWithLot ?? $completedDirect->first();
+
+            if ($directValid && (!$ticket || (!$ticket->lot_id && $directValid->lot_id))) {
+                $ticket = $directValid;
+                $loadingOrder = $directValid->loadingOrder ?? $loadingOrder;
             }
         }
 
@@ -208,20 +212,12 @@ class ShipmentOrdersExport implements FromQuery, WithHeadings, WithMapping, Shou
         $isSader = $this->filters['is_sader'] ?? false;
 
         // Lot Folio Resolution (Master Strategy V18.2)
-        // We scan everything: Direct OE ticket, and then all Loading Orders (Trips)
         $lotFolio = 'N/A';
-        $foundLotId = null;
+        $foundLotId = $ticket?->lot_id;
 
-        // Priority 1: Check early for the direct ticket if it exists and has a lot
-        if ($order->weight_ticket && $order->weight_ticket->lot_id) {
-            $ticket = $order->weight_ticket;
-            $foundLotId = $ticket->lot_id;
-        }
-
-        // Priority 2: Scan Loading Orders if still no lot
         if (!$foundLotId) {
             foreach ($order->loadingOrders as $lo) {
-                if ($lo->weight_ticket && $lo->weight_ticket->lot_id) {
+                if ($isCompletedTicket($lo->weight_ticket) && $lo->weight_ticket->lot_id) {
                     $ticket = $lo->weight_ticket;
                     $foundLotId = $ticket->lot_id;
                     $loadingOrder = $lo;

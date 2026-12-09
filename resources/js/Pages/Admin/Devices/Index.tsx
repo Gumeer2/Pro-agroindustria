@@ -16,7 +16,6 @@ import {
     ShieldCheck,
     Power,
 } from "lucide-react";
-import Pagination from "@/Components/Pagination";
 import { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 
@@ -189,7 +188,7 @@ export default function Index({
         <DashboardLayout user={auth.user} header="Usuarios Conectados">
             <Head title="Usuarios Conectados" />
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
@@ -273,7 +272,7 @@ export default function Index({
 
                 {/* Search */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                    <div className="relative max-w-md">
+                    <div className="relative max-w-lg">
                         <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                             type="text"
@@ -287,7 +286,7 @@ export default function Index({
 
                 {/* Table */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto min-h-[420px]">
                         <table className="min-w-full divide-y divide-gray-100">
                             <thead className="bg-gray-50/80">
                                 <tr>
@@ -486,9 +485,56 @@ export default function Index({
                         </table>
                     </div>
 
-                    {devices.links && devices.links.length > 3 && (
-                        <div className="px-5 py-4 border-t border-gray-100">
-                            <Pagination links={devices.links} />
+                    {devices.total > 0 && (
+                        <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 md:flex md:items-center md:justify-between">
+                            <div className="text-sm text-gray-500 mb-4 md:mb-0">
+                                Mostrando <span className="font-medium">{devices.from || 0}</span> a{" "}
+                                <span className="font-medium">{devices.to || 0}</span> de{" "}
+                                <span className="font-medium">{devices.total}</span> resultados
+                            </div>
+                            <div className="flex flex-wrap justify-center gap-1">
+                                {(devices.links || []).map((link: any, key: number) => {
+                                    let label = String(link.label || "");
+                                    if (
+                                        label.includes("&laquo;") ||
+                                        label.toLowerCase().includes("anterior") ||
+                                        label.toLowerCase().includes("previous")
+                                    ) {
+                                        label = "Anterior";
+                                    } else if (
+                                        label.includes("&raquo;") ||
+                                        label.toLowerCase().includes("siguiente") ||
+                                        label.toLowerCase().includes("next")
+                                    ) {
+                                        label = "Siguiente";
+                                    }
+
+                                    return link.url ? (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() =>
+                                                router.visit(link.url, {
+                                                    preserveScroll: true,
+                                                    preserveState: true,
+                                                })
+                                            }
+                                            className={`px-3 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                                                link.active
+                                                    ? "bg-indigo-600 text-white shadow-sm font-bold"
+                                                    : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+                                            }`}
+                                            dangerouslySetInnerHTML={{ __html: label }}
+                                        />
+                                    ) : (
+                                        <span
+                                            key={key}
+                                            className="px-3 py-1 rounded-md text-sm font-medium bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+                                            dangerouslySetInnerHTML={{ __html: label }}
+                                        />
+                                    );
+                                })}
+                            </div>
                         </div>
                     )}
                 </div>

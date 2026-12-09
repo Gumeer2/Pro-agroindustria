@@ -3,19 +3,19 @@
 Hola{{ $userName ? ' ' . $userName : '' }},
 
 @if ($purpose !== 'reset')
-Tu cuenta ha sido dada de alta en VECODE. Aquí tienes tus datos para iniciar sesión:
+Tu cuenta en el sistema VECODE de Proagroindustria ha sido registrada correctamente. A continuación encontrarás tus datos de ingreso:
 
-@if ($loginUrl)
-Liga de acceso: {{ $loginUrl }}
+@if (!empty($safeLoginUrl))
+Acceso: {{ $safeLoginUrl }}
 @endif
 @if ($username)
 Usuario: {{ $username }}
 @endif
 @if ($plainPassword)
-Contraseña: {{ $plainPassword }}
+Contraseña asignada: {{ $plainPassword }}
 @endif
 
-Si olvidas tu contraseña, podrás restablecerla desde la liga de acceso usando la opción "¿Olvidaste tu contraseña?".
+Por seguridad, te recomendamos cambiar tu contraseña al iniciar sesión mediante la opción "¿Olvidaste tu contraseña?" en la pantalla de acceso.
 @else
 Recibimos una solicitud para cambiar tu contraseña en VECODE.
 

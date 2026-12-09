@@ -371,13 +371,13 @@ export default function Create({
                 String(data.folio || "").toUpperCase().includes("-AMO-");
             const isAmmoniaOperatorFlow = isPipaUnit || isCurrentAmmonia;
 
-            // Validar si la unidad ya tiene todas sus asignaciones documentadas (aplica a todas las unidades no-Amoniaco según sus asignaciones)
-            const shouldValidateAssignments = !isAmmoniaOperatorFlow;
-            const isFullUnit = !isAmmoniaOperatorFlow && Boolean(
-                selectedOperator.unit_type && selectedOperator.unit_type.toUpperCase().includes('FULL')
-            );
-
+            // Validar si la unidad ya tiene todas sus asignaciones documentadas (aplica a todas las unidades con asignaciones, incluyendo FULL PIPA si tiene asignaciones)
             const hasAssignments = Boolean(selectedOperator.assignments && selectedOperator.assignments.length > 0);
+            const shouldValidateAssignments = !isAmmoniaOperatorFlow || hasAssignments;
+            const isFullUnit = Boolean(
+                selectedOperator.unit_type && selectedOperator.unit_type.toUpperCase().includes('FULL')
+            ) && (!isAmmoniaOperatorFlow || hasAssignments);
+
             const allAssignmentsDocumented = shouldValidateAssignments && hasAssignments && selectedOperator.assignments.every((a: any) => a.is_documented);
 
             if (shouldValidateAssignments && hasAssignments && (selectedOperator.all_documented || allAssignmentsDocumented)) {
@@ -625,7 +625,7 @@ export default function Create({
         let defaultAsgId: string | number = "";
         let undocumentedCount = 0;
 
-        if (!isAmmoniaFlow && operator.assignments && operator.assignments.length > 0) {
+        if (operator.assignments && operator.assignments.length > 0) {
             setOperatorAssignments(operator.assignments);
             const firstUndocumented = operator.assignments.find((a) => !a.is_documented);
             undocumentedCount = operator.assignments.filter((a) => !a.is_documented).length;
@@ -655,7 +655,7 @@ export default function Create({
             setSelectedAssignmentId("");
         }
 
-        if (!isAmmoniaFlow && operator.assignments && operator.assignments.length > 0 && undocumentedCount === 0) {
+        if (operator.assignments && operator.assignments.length > 0 && undocumentedCount === 0) {
             // No hay asignaciones pendientes disponibles para documentar
             return;
         }
@@ -693,10 +693,13 @@ export default function Create({
             autoFields.folio = String(data.folio || "").toUpperCase().includes("-AMO-") ? data.folio : ammoniaDefaultFolio;
         }
 
-        const activeAssignment = (!isAmmoniaFlow && operator.assignments && operator.assignments.length > 0)
-            ? (operator.assignments.find((a) => !a.is_documented) || null)
+        const hasOpAssignments = Boolean(operator.assignments && operator.assignments.length > 0);
+        const activeAssignment = hasOpAssignments
+            ? (operator.assignments!.find((a) => !a.is_documented) || null)
             : null;
-        const targetSoId = !isAmmoniaFlow ? (activeAssignment?.sales_order_id || operator.sales_order_id || "").toString() : "";
+        const targetSoId = (hasOpAssignments || !isAmmoniaFlow)
+            ? (activeAssignment?.sales_order_id || operator.sales_order_id || "").toString()
+            : "";
 
         // Auto-llenar campos si el operador tiene Orden de Venta asignada
         if (targetSoId) {
@@ -785,7 +788,14 @@ export default function Create({
         setSelectedAssignmentId(assignment.id || "");
         const soId = assignment.sales_order_id?.toString() || "";
         const so = sales_orders.find((s) => s.id.toString() === soId);
-        if (!so) return;
+        if (!so) {
+            setData((prev) => ({
+                ...prev,
+                assignment_id: assignment.id || "",
+                trailer_plate: assignment.trailer_plate || prev.trailer_plate,
+            }));
+            return;
+        }
 
         const vesselObs = so.vessel
             ? `PRODUCTO PROPIEDAD DE ${so.client?.business_name || ""}, PROVENIENTE DEL BUQUE "${so.vessel.name}".`
@@ -1088,8 +1098,8 @@ export default function Create({
             String(data.product || "").toUpperCase().includes("SERVICIO DE CARGA") ||
             String(data.folio || "").toUpperCase().includes("-AMO-");
 
-        // Bloqueo estricto: No permitir guardar si la asignación seleccionada ya está documentada o no hay asignaciones pendientes (aplica a todas las unidades no-Amoniaco / no-Pipa)
-        const shouldValidateAssignmentsOnSubmit = !isPipaUnit && !isCurrentAmmoniaSubmit;
+        // Bloqueo estricto: No permitir guardar si la asignación seleccionada ya está documentada o no hay asignaciones pendientes
+        const shouldValidateAssignmentsOnSubmit = (!isPipaUnit && !isCurrentAmmoniaSubmit) || operatorAssignments.length > 0;
 
         if (shouldValidateAssignmentsOnSubmit && operatorAssignments.length > 0) {
             const currentAsg = operatorAssignments.find((a) => String(a.id) === String(data.assignment_id || selectedAssignmentId));

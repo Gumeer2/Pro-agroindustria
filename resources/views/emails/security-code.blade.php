@@ -16,23 +16,23 @@
 
         @if ($purpose !== 'reset')
             <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6;">
-                Se ha habilitado tu cuenta en VECODE. A continuación tienes tus datos de ingreso:
+                Tu cuenta en el sistema <strong>VECODE</strong> de <strong>Proagroindustria</strong> ha sido registrada correctamente. A continuación encontrarás tus datos de ingreso:
             </p>
 
             <div style="background-color: #f1f5f9; border-radius: 6px; padding: 14px 16px; margin: 0 0 18px 0; font-size: 14px; line-height: 1.7; color: #1e293b;">
-                @if ($loginUrl)
-                    <div><strong>Acceso:</strong> <a href="{{ $loginUrl }}" style="color: #2563eb; text-decoration: underline;">{{ $loginUrl }}</a></div>
+                @if (!empty($safeLoginUrl))
+                    <div><strong>Acceso:</strong> <a href="{{ $safeLoginUrl }}" style="color: #2563eb; text-decoration: underline;">{{ $safeLoginUrl }}</a></div>
                 @endif
                 @if ($username)
                     <div><strong>Usuario:</strong> {{ $username }}</div>
                 @endif
                 @if ($plainPassword)
-                    <div><strong>Clave temporal:</strong> {{ $plainPassword }}</div>
+                    <div><strong>Contraseña asignada:</strong> {{ $plainPassword }}</div>
                 @endif
             </div>
 
             <p style="margin: 0; font-size: 13px; color: #64748b; line-height: 1.5;">
-                Te recomendamos actualizar tu clave al ingresar o mediante la opción "¿Olvidaste tu contraseña?" en la pantalla de acceso.
+                Por seguridad, te recomendamos cambiar tu contraseña al iniciar sesión mediante la opción "¿Olvidaste tu contraseña?" en la pantalla de acceso.
             </p>
         @else
             <p style="margin: 0 0 18px 0; font-size: 14px; line-height: 1.6;">

@@ -1228,7 +1228,9 @@ export default function ShipmentProcess({
                 );
                 if (match) {
                     if (match.stowage_plan?.weight_adjustment_status === "pending" || match.weight_adjustment_status === "pending") {
-                        handleOpenStowagePlan(match);
+                        if (!isEstibadorUser) {
+                            handleOpenStowagePlan(match);
+                        }
                     } else {
                         handleOpenSampling(match);
                     }
@@ -1257,7 +1259,9 @@ export default function ShipmentProcess({
                     if (!hasOpenedAdjustmentRef.current.has(matchKey) && !Swal.isVisible()) {
                         hasOpenedAdjustmentRef.current.add(matchKey);
                         if (openAdjustmentId || match.stowage_plan?.weight_adjustment_status === "pending" || match.weight_adjustment_status === "pending") {
-                            handleDirectReturnToScale(match);
+                            if (!isEstibadorUser) {
+                                handleDirectReturnToScale(match);
+                            }
                         } else {
                             handleOpenSampling(match);
                         }
@@ -1276,6 +1280,16 @@ export default function ShipmentProcess({
 
     const handleDirectReturnToScale = async (orderItem: any) => {
         if (!orderItem) return;
+        if (isEstibadorUser) {
+            Swal.fire({
+                icon: "warning",
+                title: "Acción No Autorizada",
+                text: "El ajuste de peso solo puede realizarlo Control de Almacén, Supervisión PROAGRO o Auxiliar de Supervisión.",
+                confirmButtonColor: "#4f46e5",
+                confirmButtonText: "Entendido",
+            });
+            return;
+        }
         const safeFolio = orderItem.folio || orderItem.oe_folio || "";
         const targetId = orderItem.id || orderItem.shipment_order_id || orderItem.history_id;
         const currentStowagePlan = orderItem.stowage_plan || {};
@@ -1306,12 +1320,6 @@ export default function ShipmentProcess({
             `;
         }
 
-        const defaultNote = basculaReason
-            ? `Atención a báscula (${basculaReason}). Unidad regresa a verificar peso.`
-            : (hasJust
-                ? `Ajuste completado (${justDisplay}). Unidad regresa a verificar peso a báscula.`
-                : "Ajuste de peso realizado. Unidad regresa a verificar peso a báscula.");
-
         const { value: obs, isConfirmed } = await Swal.fire({
             title: "Regresar Unidad a Báscula",
             html: `
@@ -1325,7 +1333,7 @@ export default function ShipmentProcess({
                     <label style="display: block; font-weight: bold; font-size: 0.82rem; margin-bottom: 0.3rem; color: #1f2937;">
                         Observación para el Registro de Incidencias (Obligatorio):
                     </label>
-                    <textarea id="direct_adjustment_notes" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;" placeholder="Ej. Unidad verificada y ajustada en almacén. Regresa a verificar peso a báscula...">${defaultNote}</textarea>
+                    <textarea id="direct_adjustment_notes" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;"></textarea>
                 </div>
             `,
             icon: "info",
@@ -1420,6 +1428,16 @@ export default function ShipmentProcess({
 
     const handleOpenSampling = (row: any) => {
         if (row?.stowage_plan?.weight_adjustment_status === "pending" || row?.weight_adjustment_status === "pending") {
+            if (isEstibadorUser) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Acción No Autorizada",
+                    text: "El ajuste de peso solo puede realizarlo Control de Almacén, Supervisión PROAGRO o Auxiliar de Supervisión.",
+                    confirmButtonColor: "#4f46e5",
+                    confirmButtonText: "Entendido",
+                });
+                return;
+            }
             handleDirectReturnToScale(row);
             return;
         }
@@ -2065,7 +2083,7 @@ export default function ShipmentProcess({
                         <label style="display: block; font-weight: bold; font-size: 0.82rem; margin-bottom: 0.3rem; color: #1f2937;">
                             Observación para Incidencias (Obligatorio):
                         </label>
-                        <textarea id="adjustment_finish_notes" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;" placeholder="Ej. Se ajustaron estibas en almacén. Unidad regresa a verificar peso en báscula...">${targetRow?.stowage_plan?.justification ? `Ajuste completado (${targetRow.stowage_plan.justification}). Unidad regresa a verificar peso en báscula.` : "Ajuste de estiba completado. Unidad regresa a verificar peso en báscula."}</textarea>
+                        <textarea id="adjustment_finish_notes" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;"></textarea>
                     </div>
                 `,
                 icon: "question",
@@ -3452,15 +3470,25 @@ export default function ShipmentProcess({
                                                 </div>
                                                 {row.stowage_plan?.weight_adjustment_status === "pending" && (
                                                     <div className="mt-1">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDirectReturnToScale(row)}
-                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 animate-pulse cursor-pointer shadow-xs transition"
-                                                            title={row.stowage_plan?.weight_adjustment_notes || 'Unidad regresada de báscula para ajuste de peso. Haga clic para enviar a báscula'}
-                                                        >
-                                                            <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
-                                                            Ajuste de Peso Requerido
-                                                        </button>
+                                                        {isEstibadorUser ? (
+                                                            <span
+                                                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-300"
+                                                                title="Pendiente de ajuste de peso por Control de Almacén, Supervisión PROAGRO o Auxiliar de Supervisión"
+                                                            >
+                                                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
+                                                                Ajuste de Peso Requerido
+                                                            </span>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDirectReturnToScale(row)}
+                                                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 animate-pulse cursor-pointer shadow-xs transition"
+                                                                title={row.stowage_plan?.weight_adjustment_notes || 'Unidad regresada de báscula para ajuste de peso. Haga clic para enviar a báscula'}
+                                                            >
+                                                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
+                                                                Ajuste de Peso Requerido
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 )}
                                                 {row.stowage_plan?.weight_adjustment_status === "adjusted" && (

@@ -547,7 +547,14 @@ export default function EnsacadoraSamplingModal({
             setIsSaved(initialSaved);
             setSavedAt(initialSaved ? (order.sampling_completed_at || null) : null);
             setLastAutosavedAt(null);
-            const initialBlocked = Boolean(order.is_sampling_blocked);
+            const slStatusInit = order.second_lot_status || order.stowage_plan?.second_lot_status;
+            const releaseStatusInit = order.sampling_release_status || order.stowage_plan?.sampling_release_status;
+            const releasedInit = Boolean(order.transpaleo_from_order_id) || (
+                (slStatusInit === "in_progress" || slStatusInit === "lot_assigned")
+                    ? (Boolean(order.finished_at) && releaseStatusInit === "released")
+                    : (Boolean(order.finished_at) || releaseStatusInit === "released")
+            );
+            const initialBlocked = releasedInit ? false : Boolean(order.is_sampling_blocked);
             setIsBlocked(initialBlocked);
             if (initialBlocked) {
                 setBlockReason("Muestreo bloqueado por validación de tolerancia");
@@ -603,7 +610,7 @@ export default function EnsacadoraSamplingModal({
                             });
                         }
                         if (res.data?.is_sampling_blocked !== undefined) {
-                            const b = Boolean(res.data.is_sampling_blocked);
+                            const b = releasedInit ? false : Boolean(res.data.is_sampling_blocked);
                             setIsBlocked(b);
                             if (b) {
                                 setBlockReason("Muestreo bloqueado por validación de tolerancia");
@@ -636,7 +643,7 @@ export default function EnsacadoraSamplingModal({
 
     // Sondeo automático a distancia: Si el muestreo está bloqueado, consultar al servidor si el supervisor ya lo desbloqueó a distancia
     useEffect(() => {
-        if (!isOpen || !isBlocked) return;
+        if (!isOpen || !isBlocked || isSamplingReleased) return;
         const targetId = order?.id || order?.shipment_order_id || order?.folio || order?.order_number;
         if (!targetId) return;
 
@@ -745,6 +752,7 @@ export default function EnsacadoraSamplingModal({
         isCompleted: boolean = false,
         isBlockedParam?: boolean
     ) => {
+        if (isSamplingReleased) return null;
         const now = new Date();
         const timeStr = now.toLocaleTimeString("es-MX", {
             hour: "2-digit",
@@ -797,7 +805,7 @@ export default function EnsacadoraSamplingModal({
 
     // Autoguardado continuo de respaldo en tiempo real
     useEffect(() => {
-        if (!isLoadedRef.current || !order || !isOpen) return;
+        if (!isLoadedRef.current || !order || !isOpen || isLocked || isSamplingReleased) return;
         const env1Cnt = samples.filter((s) => (s.ensacadora || s.envasadora) === 1).length;
         const env2Cnt = samples.filter((s) => (s.ensacadora || s.envasadora) === 2).length;
         const bothDone = env1Cnt >= maxSamplesPerEnv && env2Cnt >= maxSamplesPerEnv;
@@ -826,7 +834,17 @@ export default function EnsacadoraSamplingModal({
         order?.stowage_plan?.second_lot_status === "in_progress" ||
         order?.stowage_plan?.second_lot_status === "lot_assigned"
     );
-    const isLocked = isSaved && isBothEnsacadorasCompleted && !isSecondLotEditable;
+    const isSamplingReleased = useMemo(() => {
+        if (!order) return false;
+        if (order.transpaleo_from_order_id) return true;
+        const slStatus = order.second_lot_status || order.stowage_plan?.second_lot_status;
+        const releaseStatus = order.sampling_release_status || order.stowage_plan?.sampling_release_status;
+        if (slStatus === "in_progress" || slStatus === "lot_assigned") {
+            return Boolean(order.finished_at) && releaseStatus === "released";
+        }
+        return Boolean(order.finished_at) || releaseStatus === "released";
+    }, [order]);
+    const isLocked = isSamplingReleased && isBothEnsacadorasCompleted && !isSecondLotEditable;
 
     // Proteger contra cierre involuntario de pestaña/navegador si hay estibas sin guardar
     useEffect(() => {
@@ -841,6 +859,11 @@ export default function EnsacadoraSamplingModal({
     }, [isOpen, isLocked, samples.length]);
 
     const handleSave = async () => {
+        if (isSamplingReleased || (isLocked && !isBlocked)) {
+            onClose();
+            return;
+        }
+
         // Verificar si al finalizar el muestreo el peso neto proyectado queda fuera de los rangos oficiales permitidos
         const currentRoundedNetTons = estimatedNetWeightTons !== null ? Math.round(estimatedNetWeightTons * 1000) / 1000 : null;
         const isNetOut = currentRoundedNetTons !== null
@@ -908,6 +931,10 @@ export default function EnsacadoraSamplingModal({
     };
 
     const handleAttemptClose = () => {
+        if (isSamplingReleased || (isLocked && !isBlocked)) {
+            onClose();
+            return;
+        }
         handleSave();
     };
 
@@ -1031,9 +1058,11 @@ export default function EnsacadoraSamplingModal({
             const newOverallAvg = updated.reduce((acc, s) => acc + (Number(s.weight) || 0), 0) / updated.length;
             const newEstimatedNetTons = totalSacks > 0 ? (newOverallAvg * totalSacks) / 1000 : null;
 
-            // VALIDACIÓN AL FINAL DE LAS MUESTRAS (Muestra final de la ensacadora o muestra final total)
+            // VALIDACIÓN AL FINAL DE LAS MUESTRAS (solo cuando ambas ensacadoras completan el total requerido)
             const currentCountThisEnv = countForThisEnv + 1;
-            const isEndOfSampling = currentCountThisEnv === maxSamplesPerEnv || updated.length === maxSamples;
+            const env1TotalAfter = updated.filter((s) => (s.ensacadora || s.envasadora) === 1).length;
+            const env2TotalAfter = updated.filter((s) => (s.ensacadora || s.envasadora) === 2).length;
+            const isEndOfSampling = env1TotalAfter >= maxSamplesPerEnv && env2TotalAfter >= maxSamplesPerEnv;
 
             // Verificar tolerancias basadas estrictamente en la guía oficial de toneladas (igual que la evaluación cada 10)
             const roundedNetTons = newEstimatedNetTons !== null ? Math.round(newEstimatedNetTons * 1000) / 1000 : null;
@@ -1755,7 +1784,7 @@ export default function EnsacadoraSamplingModal({
 
                                         <button
                                             type="button"
-                                            onClick={handleSave}
+                                            onClick={isSamplingReleased || (isLocked && !isBlocked) ? onClose : handleSave}
                                             className="p-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition shadow-sm cursor-pointer"
                                             title="Cerrar modal"
                                         >

@@ -13,6 +13,10 @@ class ConnectedDeviceController extends Controller
     public function index(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
+        $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [5, 10, 15, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
         $onlineCutoff = now()->subMinutes(5);
 
         $query = ConnectedDevice::with(['user.roles'])
@@ -33,7 +37,7 @@ class ConnectedDeviceController extends Controller
             ->orderByDesc('is_banned')
             ->orderByDesc('last_seen_at');
 
-        $devices = $query->paginate(20)->withQueryString();
+        $devices = $query->paginate($perPage)->withQueryString();
         $currentDeviceId = $request->cookie('proagro_device_id');
 
         $devices->getCollection()->transform(function ($device) use ($onlineCutoff, $currentDeviceId) {
@@ -78,6 +82,7 @@ class ConnectedDeviceController extends Controller
             'stats' => $stats,
             'filters' => [
                 'search' => $search,
+                'per_page' => $perPage,
             ],
         ]);
     }

@@ -370,6 +370,16 @@ export default function StowagePlanModal({
 
         let observationForIncidents = "";
         if (isWeightAdjustmentPending) {
+            if (isEstibadorUser) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Acción No Autorizada",
+                    text: "El ajuste de peso solo puede realizarlo Control de Almacén, Supervisión PROAGRO o Auxiliar de Supervisión.",
+                    confirmButtonColor: "#4f46e5",
+                    confirmButtonText: "Entendido",
+                });
+                return;
+            }
             const { value: obs, isConfirmed } = await Swal.fire({
                 title: "Regresar Unidad a Báscula",
                 html: `
@@ -384,7 +394,7 @@ export default function StowagePlanModal({
                         <label style="display: block; font-weight: bold; font-size: 0.82rem; margin-bottom: 0.3rem; color: #1f2937;">
                             Observación para el Registro de Incidencias (Obligatorio):
                         </label>
-                        <textarea id="adjustment_resolution_notes" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;" placeholder="Ej. Se ajustaron estibas por peso en báscula. Unidad regresa a verificar peso en báscula...">${(justification && justification !== "null") ? `Ajuste de ${(adjustment && adjustment !== "null") ? adjustment : 0} sacos: ${justification}. Unidad regresa a verificar peso a báscula.` : "Ajuste de estiba/peso completado. Unidad regresa a verificar peso a báscula."}</textarea>
+                        <textarea id="adjustment_resolution_notes" class="swal2-textarea" style="margin: 0; width: 100%; box-sizing: border-box; font-size: 0.85rem; border-radius: 0.5rem; height: 80px;"></textarea>
                     </div>
                 `,
                 icon: "info",
@@ -1066,7 +1076,7 @@ export default function StowagePlanModal({
                                             </button>
                                         )}
 
-                                        {!hideSaveButton && (
+                                        {!hideSaveButton && !(isWeightAdjustmentPending && isEstibadorUser) && (
                                             <button
                                                 type="button"
                                                 onClick={() => handleSave()}

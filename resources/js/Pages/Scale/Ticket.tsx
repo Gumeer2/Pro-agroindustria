@@ -219,7 +219,12 @@ const TicketCopy: React.FC<{
                         BASCULA {ticket.scale_number}
                     </div>
 
-                    <div className={`${isVessel ? "flex-1 p-1.5 space-y-1" : "flex-1 p-3.5 space-y-2.5 flex flex-col justify-center"}`}>
+                    <div className={`relative ${isVessel ? "flex-1 p-1.5 space-y-1" : "flex-1 p-3.5 space-y-2.5 flex flex-col justify-center"}`}>
+                        {isCancelled && ticket.net_weight > 0 && (
+                            <div className={`absolute inset-0 z-10 flex items-center justify-center opacity-20 rotate-[-15deg] font-bold border-2 border-dashed border-gray-300 pointer-events-none select-none ${isVessel ? "m-1 text-[14px]" : "m-4 text-[22px]"}`}>
+                                CANCELADO
+                            </div>
+                        )}
                         <div className="flex justify-between border-b border-dotted border-gray-400 pb-1.5 items-center">
                             <span className={`${isVessel ? "text-[10px]" : "text-[13.5px]"} font-bold text-black`}>ENTRADA:</span>
                             <div className="flex flex-col items-end">
@@ -232,7 +237,7 @@ const TicketCopy: React.FC<{
                             </div>
                         </div>
 
-                        {ticket.net_weight > 0 && !isCancelled ? (
+                        {ticket.net_weight > 0 ? (
                             <div className="space-y-2 mt-1">
                                 <div className="flex justify-between items-center">
                                     <span className={`${isVessel ? "text-[10px]" : "text-[13.5px]"} font-bold text-black`}>BRUTO:</span>

@@ -381,7 +381,7 @@ class DocumentationController extends Controller
         }
 
         $firstAssignment = null;
-        if ($exitOp && !$isAmmoniaOrder) {
+        if ($exitOp) {
             if ($request->filled('assignment_id') && is_numeric($request->input('assignment_id'))) {
                 $firstAssignment = ClientOperatorAssignment::where('id', (int) $request->input('assignment_id'))
                     ->where('operator_id', $exitOp->id)
@@ -467,16 +467,8 @@ class DocumentationController extends Controller
             $firstAssignment->update(['shipment_order_id' => $order->id]);
         }
 
-        $isFullPipa = str_contains($unitTypeToCheck, 'FULL') && str_contains($unitTypeToCheck, 'PIPA');
-        if (!$request->filled('first_order_id') && $exitOp && $isFullPipa) {
-            return redirect()->route('documentation.create', [
-                'auto_operator_id' => $exitOp->id,
-                'first_order_id' => $order->id,
-            ])->with('success', '1ra Parte guardada (' . $order->folio . '). Capture los datos de la 2da Parte.');
-        }
-
-        if ($exitOp && !$isAmmoniaOrder) {
-            // Si es unidad FULL y aún tiene la 2da parte pendiente sin documentar, pasar automáticamente a la 2da parte en el formulario
+        if ($exitOp) {
+            // Si es unidad FULL (incluyendo FULL PIPA) y aún tiene la 2da parte pendiente sin documentar, pasar automáticamente a la 2da parte en el formulario
             $isFullUnit = str_contains(strtoupper($exitOp->unit_type ?? $validated['unit_type'] ?? ''), 'FULL');
 
             if ($isFullUnit) {
@@ -774,6 +766,51 @@ class DocumentationController extends Controller
                         'documented_folio' => $matchedOe?->folio,
                     ];
                 })->values();
+
+                // Si es FULL PIPA y no tiene asignaciones explícitas en BD, generar las 2 partes igual que los otros FULL
+                if ($isFullUnit && $isPipaUnit && $mappedAssignments->isEmpty()) {
+                    $activeTripOrders = $activeOrders->loadMissing(['sales_order', 'weight_ticket'])->filter(function ($oe) {
+                        if (in_array($oe->status, ['completed', 'closed'], true)) return false;
+                        if ($oe->weight_ticket && !is_null($oe->weight_ticket->weigh_out_at)) return false;
+                        return true;
+                    })->values();
+
+                    $mappedAssignments = collect([1, 2])->map(function ($partNum) use ($trailerParts, $op, $activeTripOrders, &$usedOrderIds) {
+                        $partTrailer = (count($trailerParts) > 1 && isset($trailerParts[$partNum - 1]))
+                            ? $trailerParts[$partNum - 1]
+                            : $op->trailer_plate;
+
+                        $matchedOe = $activeTripOrders
+                            ->whereNotIn('id', $usedOrderIds)
+                            ->first(function ($oe) use ($partTrailer) {
+                                return empty($partTrailer) || strtoupper(trim($oe->trailer_plate ?? '')) === strtoupper(trim($partTrailer));
+                            });
+                        if (!$matchedOe) {
+                            $matchedOe = $activeTripOrders->whereNotIn('id', $usedOrderIds)->first();
+                        }
+                        if ($matchedOe) {
+                            $usedOrderIds[] = $matchedOe->id;
+                        }
+
+                        return [
+                            'id' => "pipa-part-{$partNum}",
+                            'part_number' => $partNum,
+                            'trailer_plate' => $partTrailer,
+                            'sales_order_id' => $matchedOe?->sales_order_id ?? null,
+                            'presentation' => 'GRANEL',
+                            'tm' => $matchedOe?->programmed_tons ?? null,
+                            'sack' => null,
+                            'type' => null,
+                            'folio' => $matchedOe?->sales_order?->folio ?? null,
+                            'balance' => $matchedOe?->sales_order?->balance ?? null,
+                            'client_id' => $matchedOe?->sales_order?->client_id ?? null,
+                            'client_name' => null,
+                            'product_name' => 'AMONIACO ANHIDRO NH3',
+                            'is_documented' => (bool) $matchedOe,
+                            'documented_folio' => $matchedOe?->folio,
+                        ];
+                    })->values();
+                }
 
                 $hasPendingAssignments = $mappedAssignments->contains('is_documented', false);
                 $allDocumented = $mappedAssignments->isNotEmpty() && !$hasPendingAssignments;
@@ -2614,6 +2651,19 @@ class DocumentationController extends Controller
             ? $history->stowage_plan
             : (is_array($order?->stowage_plan) ? $order->stowage_plan : []);
 
+        $slStatus = $existingPlan['second_lot_status'] ?? null;
+        $isSecondLotActive = in_array($slStatus, ['in_progress', 'lot_assigned'], true);
+        $isAlreadyReleased = $isSecondLotActive
+            ? (!empty($history->finished_at) && ($existingPlan['sampling_release_status'] ?? null) === 'released')
+            : (!empty($history->finished_at) || ($existingPlan['sampling_release_status'] ?? null) === 'released');
+
+        if ($isAlreadyReleased) {
+            return response()->json([
+                'message' => 'El muestreo ya fue finalizado y liberado; no se requieren cambios.',
+                'history' => $this->formatProcessHistoryItem($history->fresh(['shipmentOrder.items.product', 'lot'])),
+            ]);
+        }
+
         // Regla funcional 2: Dos registros independientes de muestreo (Ensacadora 1 y Ensacadora 2)
         $existingPlan['sampling_records'] = [
             'programmed_tons' => $progTons,
@@ -2771,6 +2821,15 @@ class DocumentationController extends Controller
         }
         $sampleCount = count($historySamples);
         $breakdown = $this->computeEnsacadoraSamplingBreakdown($historySamples, $targetPerEnsacadora);
+        $historyPlan = is_array($history->stowage_plan)
+            ? $history->stowage_plan
+            : (is_array($order?->stowage_plan) ? $order->stowage_plan : []);
+        $slStatus = $historyPlan['second_lot_status'] ?? null;
+        $isSecondLotActive = in_array($slStatus, ['in_progress', 'lot_assigned'], true);
+        $isAlreadyReleased = $isSecondLotActive
+            ? (!empty($history->finished_at) && ($historyPlan['sampling_release_status'] ?? null) === 'released')
+            : (!empty($history->finished_at) || ($historyPlan['sampling_release_status'] ?? null) === 'released');
+
         return response()->json([
             'samples' => $historySamples,
             'stowage_count' => $history->stowage_count ?? ($history->stowage_plan['stowage_count'] ?? null),
@@ -2781,8 +2840,8 @@ class DocumentationController extends Controller
             'target_samples_count' => $targetSamples,
             'ensacadora_1_summary' => $breakdown['ensacadora_1'],
             'ensacadora_2_summary' => $breakdown['ensacadora_2'],
-            'is_sampling_blocked' => (bool) ($history->is_sampling_blocked ?? $order?->is_sampling_blocked ?? false),
-            'sampling_block_reason' => $history->sampling_block_reason ?? $order?->sampling_block_reason ?? null,
+            'is_sampling_blocked' => $isAlreadyReleased ? false : (bool) ($history->is_sampling_blocked ?? $order?->is_sampling_blocked ?? false),
+            'sampling_block_reason' => $isAlreadyReleased ? null : ($history->sampling_block_reason ?? $order?->sampling_block_reason ?? null),
             'sampling_unlock_count' => (int) ($history->sampling_unlock_count ?? $order?->sampling_unlock_count ?? 0),
             'order_details' => [
                 'id' => $targetOrder?->id ?? (string) $history->id,
@@ -3241,6 +3300,12 @@ class DocumentationController extends Controller
         $isReturningToScale = $request->boolean('send_to_scale_verify') 
             || $request->filled('weight_adjustment_observation') 
             || (($existingPlan['weight_adjustment_status'] ?? null) === 'pending' && ($stowagePlan['weight_adjustment_status'] ?? null) === 'adjusted');
+
+        if ($isReturningToScale && $this->isEstibadorUser(auth()->user())) {
+            return response()->json([
+                'message' => 'El ajuste de peso solo puede realizarlo Control de Almacén, Supervisión PROAGRO o Auxiliar de Supervisión.',
+            ], 403);
+        }
 
         if ($isReturningToScale) {
             $resolutionObs = $request->input('weight_adjustment_observation') 
