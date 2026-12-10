@@ -44,6 +44,7 @@ export default function Directory({ auth, clients, filters }: PageProps) {
     const applyFilters = (newParams: Partial<PageProps["filters"] & { page?: string | number }>) => {
         const params = pickBy({
             search,
+            ...(isFromSales ? { from: "sales" } : {}),
             ...newParams,
         });
         router.get(route("clients.directory"), params as any, {
@@ -85,7 +86,7 @@ export default function Directory({ auth, clients, filters }: PageProps) {
                     </div>
                     <div className="mt-4 flex md:mt-0 md:ml-4">
                         <Link
-                            href={route("clients.create")}
+                            href={route("clients.create", isFromSales ? { from: "sales" } : {})}
                             className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-md text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition-all transform hover:-translate-y-0.5"
                         >
                             <Plus className="w-5 h-5 mr-2" />
@@ -202,7 +203,7 @@ export default function Directory({ auth, clients, filters }: PageProps) {
                                                 <Link
                                                     href={route(
                                                         "clients.edit",
-                                                        client.id,
+                                                        isFromSales ? { client: client.id, from: "sales" } : client.id,
                                                     )}
                                                     className="inline-flex items-center text-indigo-600 hover:text-indigo-900 bg-indigo-50 px-3 py-1.5 rounded-md hover:bg-indigo-100 transition-colors"
                                                 >

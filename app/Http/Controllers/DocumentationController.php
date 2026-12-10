@@ -2337,6 +2337,11 @@ class DocumentationController extends Controller
                     'error' => "La orden {$order->folio} es a GRANEL y no pasa por el módulo de estibadores (no se registra estiba).",
                 ], 422);
             }
+            if ($this->is1000KgSackOrder($order, $history)) {
+                return response()->json([
+                    'error' => "La orden {$order->folio} es de saco 1000 KG y pasa directo a Gestión de Proceso de Embarques (no pasa por el módulo de estibadores).",
+                ], 422);
+            }
         }
 
         return response()->json([
@@ -2396,6 +2401,11 @@ class DocumentationController extends Controller
             if (str_contains($pres, 'GRANEL') && !str_contains($pres, 'ENVASADO')) {
                 return response()->json([
                     'message' => "La orden {$order->folio} es a GRANEL y no pasa por el módulo de estibadores (no se registra estiba).",
+                ], 422);
+            }
+            if ($this->is1000KgSackOrder($order)) {
+                return response()->json([
+                    'message' => "La orden {$order->folio} es de saco 1000 KG y pasa directo a Gestión de Proceso de Embarques (no pasa por el módulo de estibadores).",
                 ], 422);
             }
 
@@ -2580,7 +2590,8 @@ class DocumentationController extends Controller
 
         // Candado estricto para envasados: estrictamente se debe realizar primero la Nota de Estiba antes de capturar muestras
         $productText = mb_strtoupper(($order?->product ?? '') . ' ' . ($order?->presentation ?? ''));
-        $isEnvasado = str_contains($productText, 'ENVASADO') || str_contains($productText, 'SACO') || str_contains($productText, '25KG') || str_contains($productText, '50KG');
+        $isEnvasado = !$this->is1000KgSackOrder($order, $history)
+            && (str_contains($productText, 'ENVASADO') || str_contains($productText, 'SACO') || str_contains($productText, '25KG') || str_contains($productText, '50KG'));
         $stowageDone = ($order?->stowage_plan_status === 'completed' && !empty($order?->stowage_plan_saved_at)) 
             || ($history && ($history->stowage_plan_status === 'completed' && !empty($history->stowage_plan_saved_at)));
 
@@ -3461,7 +3472,8 @@ class DocumentationController extends Controller
         $stowagePlan['lot_folio'] = $lot->folio;
 
         $presText = strtoupper((string) ($order?->presentation ?? ''));
-        $isEnvasadoOrder = str_contains($presText, 'ENVAS') || str_contains($presText, 'SACO') || ((int)($order?->stowage_count ?? $history?->stowage_count ?? 0) > 0);
+        $isEnvasadoOrder = !$this->is1000KgSackOrder($order, $history)
+            && (str_contains($presText, 'ENVAS') || str_contains($presText, 'SACO') || ((int)($order?->stowage_count ?? $history?->stowage_count ?? 0) > 0));
 
         $historyUpdate = [
             'lot_id' => $lot->id,
@@ -3599,7 +3611,8 @@ class DocumentationController extends Controller
         // CANDADO ESTRICTO DE ENVASADO (Regla funcional 7 VECODE):
         // Permitir la liberación final de la toma de muestras únicamente cuando ambas ensacadoras hayan completado su cantidad requerida y no existan autorizaciones pendientes.
         $textToCheck = mb_strtoupper(($order?->product ?? '') . ' ' . ($order?->presentation ?? '') . ' ' . ($history?->product_text ?? '') . ' ' . ($order?->sacks_count ?? ''));
-        $isEnvasado = str_contains($textToCheck, 'ENVAS') || str_contains($textToCheck, 'SACO') || str_contains($textToCheck, '25KG') || str_contains($textToCheck, '50KG') || str_contains($textToCheck, '25 KG') || str_contains($textToCheck, '50 KG') || ((int)($order?->stowage_count ?? 0) > 0) || ((int)($history?->stowage_count ?? 0) > 0);
+        $isEnvasado = !$this->is1000KgSackOrder($order, $history)
+            && (str_contains($textToCheck, 'ENVAS') || str_contains($textToCheck, 'SACO') || str_contains($textToCheck, '25KG') || str_contains($textToCheck, '50KG') || str_contains($textToCheck, '25 KG') || str_contains($textToCheck, '50 KG') || ((int)($order?->stowage_count ?? 0) > 0) || ((int)($history?->stowage_count ?? 0) > 0));
 
         if ($isEnvasado) {
             $isBlocked = (bool) ($history?->is_sampling_blocked ?? $order?->is_sampling_blocked ?? false);
@@ -3899,7 +3912,17 @@ class DocumentationController extends Controller
         if ($forEstibadores) {
             $historyItems = $historyItems->filter(function ($item) {
                 $pres = strtoupper((string) ($item['presentation'] ?? ''));
-                return !(str_contains($pres, 'GRANEL') && !str_contains($pres, 'ENVASADO'));
+                if (str_contains($pres, 'GRANEL') && !str_contains($pres, 'ENVASADO')) {
+                    return false;
+                }
+                $sackText = strtoupper(trim(implode(' ', array_filter([
+                    $item['bag_size'] ?? '',
+                    $item['sacks_count'] ?? '',
+                    $item['presentation'] ?? '',
+                    $item['product'] ?? '',
+                    $item['product_text'] ?? '',
+                ]))));
+                return !preg_match('/\b1000\s*KG\b/i', $sackText);
             });
         }
 
@@ -3908,6 +3931,20 @@ class DocumentationController extends Controller
         }
 
         return $historyItems->values();
+    }
+
+    private function is1000KgSackOrder(?ShipmentOrder $order, ?ShipmentProcessHistory $history = null): bool
+    {
+        $text = mb_strtoupper(implode(' ', array_filter([
+            $order?->bag_size,
+            $order?->sacks_count,
+            $order?->presentation,
+            $order?->product,
+            $order?->items?->first()?->product?->name,
+            $history?->product_text,
+        ])), 'UTF-8');
+
+        return (bool) preg_match('/\b1000\s*KG\b/i', $text);
     }
 
     private function formatProcessHistoryItem(ShipmentProcessHistory $history): array

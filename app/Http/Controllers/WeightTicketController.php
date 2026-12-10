@@ -2755,7 +2755,16 @@ class WeightTicketController extends Controller
             ($history?->product_text ?? '')
         );
 
-        $isEnvasado = str_contains($presentation, 'ENVAS') ||
+        $bagSizeText = strtoupper(
+            ($shipmentOrder->bag_size ?? '') . ' ' .
+            ($shipmentOrder->sacks_count ?? '') . ' ' .
+            $presentation . ' ' .
+            $productText
+        );
+        $is1000KgSack = (bool) preg_match('/\b1000\s*KG\b/i', $bagSizeText);
+
+        $isEnvasado = !$is1000KgSack && (
+                      str_contains($presentation, 'ENVAS') ||
                       str_contains($presentation, 'SACO') ||
                       str_contains($productText, 'ENVAS') ||
                       str_contains($productText, 'SACO') ||
@@ -2765,7 +2774,7 @@ class WeightTicketController extends Controller
                       str_contains($productText, '50 KG') ||
                       (!empty($shipmentOrder->stowage_count) && (int)$shipmentOrder->stowage_count > 0) ||
                       ($history && !empty($history->stowage_count) && (int)$history->stowage_count > 0) ||
-                      (!empty($shipmentOrder->sacks_count) && (int)$shipmentOrder->sacks_count > 0);
+                      (!empty($shipmentOrder->sacks_count) && (int)$shipmentOrder->sacks_count > 0));
 
         if (!$isEnvasado) {
             return [

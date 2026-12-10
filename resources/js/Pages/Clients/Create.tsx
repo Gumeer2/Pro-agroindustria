@@ -15,6 +15,7 @@ import {
 
 export default function Create({ auth }: { auth: any }) {
     const { flash } = usePage<any>().props;
+    const isFromSales = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("from") === "sales";
 
     const { data, setData, post, processing, errors, reset } = useForm({
         rfc: "",
@@ -25,7 +26,7 @@ export default function Create({ auth }: { auth: any }) {
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        post(route("clients.store"), {
+        post(route("clients.store", isFromSales ? { from: "sales" } : {}), {
             onSuccess: () => reset(),
         });
     };
@@ -37,7 +38,7 @@ export default function Create({ auth }: { auth: any }) {
             <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
                 <div className="mb-6">
                     <Link
-                        href={route("clients.directory")}
+                        href={route("clients.directory", isFromSales ? { from: "sales" } : {})}
                         className="text-gray-500 hover:text-gray-900 flex items-center text-sm font-medium transition-colors"
                     >
                         <ArrowLeft className="w-4 h-4 mr-1" />

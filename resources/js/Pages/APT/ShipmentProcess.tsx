@@ -390,6 +390,8 @@ function LiveStopwatch({
 
 const isRowEnvasado = (row: any): boolean => {
     if (!row) return false;
+    const sackText = `${row.bag_size || ""} ${row.sacks_count || ""} ${row.presentation || ""} ${row.product || ""} ${row.product_text || ""}`.toUpperCase();
+    if (/\b1000\s*KG\b/i.test(sackText)) return false;
     const pres = (row.presentation || "").toString().toUpperCase();
     if (pres.includes("ENVASADO")) return true;
     if (pres.includes("GRANEL")) return false;
@@ -891,14 +893,7 @@ export default function ShipmentProcess({
 
     const totalSamples = "80";
 
-    const isEnvasado = useMemo(() => {
-        if (!scannedOrder) return false;
-        const pres = (scannedOrder.presentation || "").toString().toUpperCase();
-        if (pres.includes("ENVASADO")) return true;
-        if (pres.includes("GRANEL")) return false;
-        const text = `${scannedOrder.product || ""} ${scannedOrder.product_text || ""} ${scannedOrder.sacks_count || ""}`.toUpperCase();
-        return text.includes("ENVASADO") || text.includes("SACO") || text.includes("25KG") || text.includes("50KG") || text.includes("25 KG") || text.includes("50 KG");
-    }, [scannedOrder]);
+    const isEnvasado = useMemo(() => isRowEnvasado(scannedOrder), [scannedOrder]);
 
     const suggestedSamplesPerStowage = useMemo(() => {
         const estibas = parseFloat(stowageCount);
@@ -1694,13 +1689,7 @@ export default function ShipmentProcess({
                 );
                 const targetOrder = matchedHistory ? { ...matchedHistory, ...order } : order;
 
-                const isTargetEnvasado = (() => {
-                    const pres = (targetOrder?.presentation || "").toString().toUpperCase();
-                    if (pres.includes("ENVASADO")) return true;
-                    if (pres.includes("GRANEL")) return false;
-                    const text = `${targetOrder?.product || targetOrder?.product_text || ""}`.toUpperCase();
-                    return text.includes("ENVASADO") || text.includes("SACO") || text.includes("25KG") || text.includes("50KG");
-                })();
+                const isTargetEnvasado = isRowEnvasado(targetOrder);
 
                 // 1. Para Estibadores:
                 if (isEstibadorUser) {

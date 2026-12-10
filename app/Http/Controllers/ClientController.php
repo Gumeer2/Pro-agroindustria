@@ -66,7 +66,9 @@ class ClientController extends Controller
 
         Client::create($validated);
 
-        return redirect()->route('clients.directory')->with('success', 'Cliente agregado correctamente.');
+        $redirectParams = $request->input('from') === 'sales' ? ['from' => 'sales'] : [];
+
+        return redirect()->route('clients.directory', $redirectParams)->with('success', 'Cliente agregado correctamente.');
     }
 
     public function edit(Client $client)
@@ -100,6 +102,8 @@ class ClientController extends Controller
 
         $client->update($validated);
 
-        return redirect()->route('clients.directory')->with('success', 'Cliente actualizado correctamente.');
+        $redirectParams = $request->input('from') === 'sales' ? ['from' => 'sales'] : [];
+
+        return redirect()->route('clients.directory', $redirectParams)->with('success', 'Cliente actualizado correctamente.');
     }
 }

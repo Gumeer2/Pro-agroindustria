@@ -29,6 +29,7 @@ export default function EditPage({
     client: Client;
 }) {
     const { flash } = usePage<any>().props;
+    const isFromSales = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("from") === "sales";
 
     const { data, setData, put, processing, errors, reset } = useForm({
         rfc: client.rfc || "",
@@ -39,7 +40,7 @@ export default function EditPage({
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        put(route("clients.update", client.id));
+        put(route("clients.update", isFromSales ? { client: client.id, from: "sales" } : client.id));
     };
 
     return (
@@ -49,7 +50,7 @@ export default function EditPage({
             <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
                 <div className="mb-6">
                     <Link
-                        href={route("clients.directory")}
+                        href={route("clients.directory", isFromSales ? { from: "sales" } : {})}
                         className="text-gray-500 hover:text-gray-900 flex items-center text-sm font-medium transition-colors"
                     >
                         <ArrowLeft className="w-4 h-4 mr-1" />

@@ -276,12 +276,12 @@ export default function ExitMP({
 
         const tons = Math.max(1, Math.round(progKg / 1000));
         const presentation = (order.presentation || "").toUpperCase();
-        const productText = `${order.product || ""} ${order.packaging_type || ""}`.toUpperCase();
+        const productText = `${order.product || ""} ${order.packaging_type || ""} ${order.sacks_count || ""} ${order.bag_size || ""}`.toUpperCase();
 
         if (presentation === "ENVASADO") {
             let sackSize: 25 | 50 | 1000 = 25;
             if (productText.includes("1000") || productText.includes("1,000") || productText.includes("BIG") || productText.includes("TONELADA")) {
-                sackSize = 1000;
+                return null;
             } else if (productText.includes("50")) {
                 sackSize = 50;
             }
