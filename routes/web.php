@@ -31,6 +31,7 @@ Route::get('/dashboard/drill-down/unit-trips', [\App\Http\Controllers\DashboardC
     ->name('dashboard.drilldown.unit-trips');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/session/check', fn () => response()->json(['ok' => true]))->name('session.check');
     Route::get('/profile', [ProfileController::class , 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class , 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class , 'destroy'])->name('profile.destroy');

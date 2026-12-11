@@ -1,5 +1,5 @@
 import { Sidebar } from '@/Components/Sidebar';
-import { PropsWithChildren, useState } from 'react';
+import { PropsWithChildren, useEffect, useState } from 'react';
 import { User } from '@/types';
 import { Menu, X, LogOut } from 'lucide-react';
 import { Link } from '@inertiajs/react';
@@ -9,6 +9,40 @@ import { GlobalSamplingAlertListener } from '@/Components/GlobalSamplingAlertLis
 
 export default function DashboardLayout({ user, header, children }: PropsWithChildren<{ user?: User, header?: React.ReactNode }>) {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+    useEffect(() => {
+        if (!user) return;
+        let isRedirecting = false;
+
+        const checkSession = async () => {
+            if (isRedirecting) return;
+            try {
+                await window.axios.get(route('session.check'));
+            } catch (err: any) {
+                const status = err?.response?.status;
+                if (status === 401 || (status === 403 && err?.response?.data?.banned)) {
+                    isRedirecting = true;
+                    window.location.href = err?.response?.data?.redirect || route('login');
+                }
+            }
+        };
+
+        const interval = setInterval(checkSession, 4000);
+        const onVisibilityOrFocus = () => {
+            if (document.visibilityState === 'visible') {
+                checkSession();
+            }
+        };
+
+        window.addEventListener('focus', onVisibilityOrFocus);
+        document.addEventListener('visibilitychange', onVisibilityOrFocus);
+
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener('focus', onVisibilityOrFocus);
+            document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+        };
+    }, [user?.id]);
 
     return (
         <div className="min-h-screen bg-gray-50 flex">

@@ -64,7 +64,17 @@ class TrackConnectedDevice
             if ($device->is_banned) {
                 $this->invalidateCurrentSession($request);
                 $reason = $device->ban_reason ? " Motivo: {$device->ban_reason}" : '';
-                abort(403, "Este dispositivo ha sido vetado por administración.{$reason}");
+                $message = "Este dispositivo ha sido vetado por administración.{$reason}";
+
+                if (($request->expectsJson() || $request->ajax()) && !$request->header('X-Inertia')) {
+                    return response()->json([
+                        'banned' => true,
+                        'message' => $message,
+                        'redirect' => route('login'),
+                    ], 403);
+                }
+
+                abort(403, $message);
             }
 
             if ($device->force_logout) {
@@ -76,6 +86,13 @@ class TrackConnectedDevice
 
                 if ($request->header('X-Inertia')) {
                     return Inertia::location(route('login'));
+                }
+
+                if ($request->expectsJson() || $request->ajax()) {
+                    return response()->json([
+                        'force_logout' => true,
+                        'redirect' => route('login'),
+                    ], 401);
                 }
 
                 return redirect()->route('login');
@@ -103,7 +120,7 @@ class TrackConnectedDevice
 
     private function shouldTrack(Request $request): bool
     {
-        if ($this->isAssetRequest($request)) {
+        if ($this->isAssetRequest($request) || $request->is('session/check')) {
             return false;
         }
 
@@ -142,7 +159,7 @@ class TrackConnectedDevice
                 ['device_id' => $deviceId],
                 [
                     'user_id' => $userId ?? $existing?->user_id,
-                    'session_id' => $sessionId,
+                    'session_id' => $userId ? $sessionId : null,
                     'ip_address' => $ip,
                     'user_agent' => $userAgent !== '' ? $userAgent : null,
                     'device_type' => $parsed['device_type'],

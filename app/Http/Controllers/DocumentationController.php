@@ -1373,7 +1373,12 @@ class DocumentationController extends Controller
     public function editOrder(Request $request, $id)
     {
         $order = ShipmentOrder::with(['client', 'sales_order.client', 'product'])->findOrFail($id);
-        $isDestared = $order->loadingOrders()->where('destare_status', 'completed')->exists();
+        $authUser = auth()->user();
+        $isAdmin = $authUser && (
+            (method_exists($authUser, 'hasRole') && ($authUser->hasRole('Admin') || $authUser->hasRole('admin') || $authUser->hasRole('super-admin')))
+            || ($authUser->is_admin ?? false)
+        );
+        $isDestared = !$isAdmin && $order->loadingOrders()->where('destare_status', 'completed')->exists();
 
         // Prevent editing if closed/completed? Usually allowed but with caution.
         // For now, allow edit unless cancelled maybe.
@@ -1418,8 +1423,13 @@ class DocumentationController extends Controller
     public function updateOrder(Request $request, $id)
     {
         $order = ShipmentOrder::findOrFail($id);
+        $authUser = auth()->user();
+        $isAdmin = $authUser && (
+            (method_exists($authUser, 'hasRole') && ($authUser->hasRole('Admin') || $authUser->hasRole('admin') || $authUser->hasRole('super-admin')))
+            || ($authUser->is_admin ?? false)
+        );
 
-        if ($order->loadingOrders()->where('destare_status', 'completed')->exists()) {
+        if (!$isAdmin && $order->loadingOrders()->where('destare_status', 'completed')->exists()) {
             $qrFertinal = $request->input('qr_fertinal');
             $order->update([
                 'qr_fertinal' => is_string($qrFertinal) && trim($qrFertinal) !== '' ? strtoupper(trim($qrFertinal)) : null,

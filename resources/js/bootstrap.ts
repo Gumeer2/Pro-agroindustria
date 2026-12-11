@@ -17,4 +17,17 @@ axios.interceptors.request.use((config) => {
     return config;
 });
 
+// Redirect immediately to login if this device session was terminated or banned
+axios.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const status = error?.response?.status;
+        const data = error?.response?.data;
+        if ((status === 401 && data?.force_logout) || (status === 403 && data?.banned)) {
+            window.location.href = data?.redirect || '/login';
+        }
+        return Promise.reject(error);
+    }
+);
+
 
