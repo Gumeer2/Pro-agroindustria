@@ -35,6 +35,7 @@ interface Order {
         name: string;
     };
     presentation?: string;
+    bag_size?: string;
     sacks_count?: string;
     programmed_tons?: string;
     origin_id?: number | string;
@@ -426,11 +427,24 @@ th, td {
                                                         {(() => {
                                                             if (currentOrder.presentation !== 'ENVASADO') return 'GRANEL';
                                                             const sackSize = (() => {
-                                                                if (currentOrder.sacks_count?.toUpperCase().includes('KG')) return currentOrder.sacks_count;
+                                                                const bagSize = (currentOrder.bag_size || '').toUpperCase().trim();
+                                                                if (bagSize) {
+                                                                    return bagSize.includes('KG') ? bagSize : `${bagSize} KG`;
+                                                                }
+                                                                if (currentOrder.sacks_count?.toUpperCase().includes('KG')) return currentOrder.sacks_count.toUpperCase().trim();
                                                                 const pName = typeof currentOrder.product === 'string' ? currentOrder.product : (currentOrder.product?.name || '');
-                                                                return pName.match(/\d+\s*KG/i)?.[0] || currentOrder.sacks_count || '';
+                                                                const fromProduct = pName.match(/\d+\s*KG/i)?.[0] || currentOrder.product_text?.match(/\d+\s*KG/i)?.[0];
+                                                                if (fromProduct) return fromProduct.toUpperCase();
+                                                                const tons = parseFloat(String(currentOrder.programmed_tons || '0'));
+                                                                const sacksMatch = String(currentOrder.sacks_count || '').match(/(\d+)/);
+                                                                const sacksNum = sacksMatch ? parseInt(sacksMatch[1], 10) : 0;
+                                                                if (tons > 0 && sacksNum > 0) {
+                                                                    const kgPerSack = Math.round((tons * 1000) / sacksNum);
+                                                                    if ([25, 50, 1000].includes(kgPerSack)) return `${kgPerSack} KG`;
+                                                                }
+                                                                return '';
                                                             })();
-                                                            return `ENVASADO - ${sackSize}`;
+                                                            return sackSize ? `ENVASADO - ${sackSize}` : 'ENVASADO';
                                                         })()}
                                                     </td>
                                                     <td className="text-center font-bold">{calculateSacksForOrder(currentOrder)}</td>
