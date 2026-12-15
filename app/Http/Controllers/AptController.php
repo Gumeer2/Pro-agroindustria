@@ -1543,20 +1543,38 @@ class AptController extends Controller
             $operatorId = $parts[0] ?? null;
             
             if ($operatorId) {
+                $op = \App\Models\VesselOperator::with('vessel')->find($operatorId);
                 // Find LATEST active order for this operator/vehicle
                 // This covers BOTH 'scale' (MI) and 'burreo' (pending)
                 $order = \App\Models\LoadingOrder::with(['weight_ticket', 'vessel'])
                     ->whereIn('status', ['loading', 'pending'])
-                    ->where(function ($q) use ($operatorId) {
+                    ->where(function ($q) use ($operatorId, $op) {
                         $q->where('vessel_operator_id', $operatorId);
-                        // Fallback by plates if ID is not linked in existing orders
-                        $op = \App\Models\VesselOperator::find($operatorId);
                         if ($op) {
                             $q->orWhere('tractor_plate', $op->tractor_plate);
                         }
                     })
                     ->latest()
                     ->first();
+
+                // For Discharge + Scale + Chief Foreman + Internal Warehouse, APT scan happens AFTER destare (status = completed, warehouse = null)
+                if (!$order && $op && $op->vessel
+                    && ($op->vessel->apt_operation_type ?? 'scale') === 'scale'
+                    && (bool) $op->vessel->has_chief_foreman
+                    && !(bool) $op->vessel->is_external_warehouse
+                    && (strtolower((string) ($op->vessel->operation_type ?? '')) === 'descarga' || strtolower((string) ($op->vessel->service_type ?? '')) === 'descarga')
+                ) {
+                    $order = \App\Models\LoadingOrder::with(['weight_ticket', 'vessel'])
+                        ->where('vessel_id', $op->vessel_id)
+                        ->where('status', 'completed')
+                        ->whereNull('warehouse')
+                        ->where(function ($q) use ($operatorId, $op) {
+                            $q->where('vessel_operator_id', $operatorId)
+                              ->orWhere('tractor_plate', $op->tractor_plate);
+                        })
+                        ->latest()
+                        ->first();
+                }
             }
         } else {
             // Assume UUID or Folio
@@ -1786,9 +1804,27 @@ class AptController extends Controller
                 return back()->withErrors(['qr' => 'ALERTA: Este barco ya ha zarpado. No se pueden registrar nuevos movimientos.']);
             }
 
-            // Must be 'loading' AND have a Weight Ticket
-            if ($order->status !== 'loading' || !$order->weight_ticket) {
-                return back()->withErrors(['qr' => 'ALERTA: El operador aún no pasa por báscula y por ende no se le puede asignar un almacén.']);
+            $isDischargeForemanInternal = $order->vessel
+                && ($order->vessel->apt_operation_type ?? 'scale') === 'scale'
+                && (bool) $order->vessel->has_chief_foreman
+                && !(bool) $order->vessel->is_external_warehouse
+                && (
+                    strtolower((string) ($order->vessel->operation_type ?? '')) === 'descarga'
+                    || strtolower((string) ($order->vessel->service_type ?? '')) === 'descarga'
+                );
+
+            if ($isDischargeForemanInternal) {
+                $isDestared = $order->destare_status === 'completed'
+                    || ($order->weight_ticket && $order->weight_ticket->weighing_status === 'completed');
+
+                if (!$isDestared || !$order->weight_ticket) {
+                    return back()->withErrors(['qr' => 'ALERTA: La unidad debe destarar primero en Báscula antes de registrar su almacén en APT.']);
+                }
+            } else {
+                // Must be 'loading' AND have a Weight Ticket
+                if ($order->status !== 'loading' || !$order->weight_ticket) {
+                    return back()->withErrors(['qr' => 'ALERTA: El operador aún no pasa por báscula y por ende no se le puede asignar un almacén.']);
+                }
             }
 
             // PENDING DESTRARE CHECK: If already assigned, block re-scanning/re-assignment in APT

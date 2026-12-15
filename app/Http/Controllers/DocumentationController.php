@@ -293,7 +293,12 @@ class DocumentationController extends Controller
         }
 
         if ($validated['presentation'] === 'ENVASADO') {
-            $exitOp = !empty($validated['operator_name']) ? \App\Models\ExitOperator::where('name', $validated['operator_name'])->first() : null;
+            $exitOp = !empty($request->input('operator_id'))
+                ? \App\Models\ExitOperator::find($request->input('operator_id'))
+                : null;
+            if (!$exitOp && !empty($validated['operator_name'])) {
+                $exitOp = \App\Models\ExitOperator::where('name', $validated['operator_name'])->first();
+            }
             $assignment = $exitOp && !empty($validated['sales_order_id']) 
                 ? \App\Models\ClientOperatorAssignment::where('operator_id', $exitOp->id)->where('sales_order_id', $validated['sales_order_id'])->first() 
                 : null;
@@ -315,9 +320,12 @@ class DocumentationController extends Controller
         }
 
         // Vincular OE con asignación activa del operador y validar que no esté documentada previamente
-        $exitOp = !empty($validated['operator_name'])
-            ? \App\Models\ExitOperator::where('name', $validated['operator_name'])->first()
-            : (!empty($request->input('operator_id')) ? \App\Models\ExitOperator::find($request->input('operator_id')) : null);
+        $exitOp = !empty($request->input('operator_id'))
+            ? \App\Models\ExitOperator::find($request->input('operator_id'))
+            : null;
+        if (!$exitOp && !empty($validated['operator_name'])) {
+            $exitOp = \App\Models\ExitOperator::where('name', $validated['operator_name'])->first();
+        }
 
         $unitTypeToCheck = strtoupper(trim((string) ($exitOp?->unit_type ?? $validated['unit_type'] ?? '')));
         $isPipaOrderUnit = str_contains($unitTypeToCheck, 'PIPA');
@@ -702,15 +710,25 @@ class DocumentationController extends Controller
 
                 $isFullUnit = str_contains(strtoupper($op->unit_type ?? ''), 'FULL');
                 $trailerParts = array_values(array_filter(array_map('trim', explode('/', $op->trailer_plate ?? ''))));
+                $normalizePlate = static fn (?string $plate): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(trim((string) $plate)));
+                $opTractorNorm = $normalizePlate($op->tractor_plate ?? '');
 
                 // Obtener OEs activas (no canceladas) para este operador y detectar qué parte ya fue documentada
                 $activeOrders = ShipmentOrder::where('operator_name', $op->name)
                     ->where('status', '!=', 'cancelled')
                     ->orderBy('created_at', 'asc')
-                    ->get();
+                    ->get()
+                    ->filter(function ($oe) use ($opTractorNorm, $normalizePlate) {
+                        if ($opTractorNorm === '') {
+                            return true;
+                        }
+                        $oeTractorNorm = $normalizePlate($oe->tractor_plate ?? '');
+                        return $oeTractorNorm === '' || $oeTractorNorm === $opTractorNorm;
+                    })
+                    ->values();
 
                 $usedOrderIds = [];
-                $mappedAssignments = $assignments->values()->map(function ($a, $idx) use ($isFullUnit, $trailerParts, $op, $activeOrders, &$usedOrderIds) {
+                $mappedAssignments = $assignments->values()->map(function ($a, $idx) use ($isFullUnit, $trailerParts, $op, $activeOrders, &$usedOrderIds, $opTractorNorm, $normalizePlate) {
                     $partNum = $a->part_number ? (int) $a->part_number : ($idx + 1);
                     $partTrailer = ($isFullUnit && count($trailerParts) > 1 && isset($trailerParts[$partNum - 1]))
                         ? $trailerParts[$partNum - 1]
@@ -722,8 +740,12 @@ class DocumentationController extends Controller
                             ->where('status', '!=', 'cancelled')
                             ->first();
 
-                        // Limpiar emparejamiento erróneo si la OE pertenece a una OV distinta
-                        if ($matchedOe && !empty($a->sales_order_id) && !empty($matchedOe->sales_order_id) && (string)$matchedOe->sales_order_id !== (string)$a->sales_order_id) {
+                        // Limpiar emparejamiento erróneo si la OE pertenece a una OV distinta o a otro tracto (ej. mismo nombre de operador)
+                        $oeTractorNorm = $matchedOe ? $normalizePlate($matchedOe->tractor_plate ?? '') : '';
+                        $mismatchSalesOrder = $matchedOe && !empty($a->sales_order_id) && !empty($matchedOe->sales_order_id) && (string)$matchedOe->sales_order_id !== (string)$a->sales_order_id;
+                        $mismatchTractor = $matchedOe && $opTractorNorm !== '' && $oeTractorNorm !== '' && $oeTractorNorm !== $opTractorNorm;
+
+                        if ($mismatchSalesOrder || $mismatchTractor) {
                             $a->update(['shipment_order_id' => null]);
                             $matchedOe = null;
                         }
@@ -1569,7 +1591,12 @@ class DocumentationController extends Controller
         }
 
         if ($validated['presentation'] === 'ENVASADO') {
-            $exitOp = !empty($validated['operator_name']) ? \App\Models\ExitOperator::where('name', $validated['operator_name'])->first() : null;
+            $exitOp = !empty($request->input('operator_id'))
+                ? \App\Models\ExitOperator::find($request->input('operator_id'))
+                : null;
+            if (!$exitOp && !empty($validated['operator_name'])) {
+                $exitOp = \App\Models\ExitOperator::where('name', $validated['operator_name'])->first();
+            }
             $assignment = $exitOp && !empty($validated['sales_order_id']) 
                 ? \App\Models\ClientOperatorAssignment::where('operator_id', $exitOp->id)->where('sales_order_id', $validated['sales_order_id'])->first() 
                 : null;

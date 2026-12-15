@@ -96,7 +96,10 @@ class WeightTicketController extends Controller
         ])
             ->whereHas('weight_ticket', function ($q) {
                 $q->where('weighing_status', 'in_progress')
-                    ->where('is_burreo', false);
+                    ->where(function ($sub) {
+                        $sub->where('is_burreo', false)
+                            ->orWhere('ticket_number', 'like', 'TK-%');
+                    });
             })
             // VALIDATION: Hide units for Vessels with Foreman + External Warehouse until they register Dock Trip
             ->whereNot(function ($q) {
@@ -380,7 +383,11 @@ class WeightTicketController extends Controller
             'weighmaster',
             'documenter'
         ])
-            ->where('is_burreo', false) // EXCLUDE BURREO
+            ->where(function ($q) {
+                // Exclude automatic burreo tickets (B-*), but keep tickets actually weighed on scale (TK-*)
+                $q->where('is_burreo', false)
+                    ->orWhere('ticket_number', 'like', 'TK-%');
+            })
             ->where(function ($q) {
                 // EXCLUDE ORPHANED TICKETS: Must have at least one valid link
                 $q->has('loadingOrder')->orHas('shipmentOrder');

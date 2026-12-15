@@ -82,9 +82,9 @@ class DockTripController extends Controller
         $vessel = Vessel::findOrFail($validated['vessel_id']);
 
         // STRICT CHECK 1: Only allow dock trips for vessels in 'burreo' mode 
-        // OR 'scale' mode if they are marked as 'is_external_warehouse'
-        if ($vessel->apt_operation_type !== 'burreo' && !$vessel->is_external_warehouse) {
-            return back()->withErrors(['vessel_id' => 'ALERTA: Este barco no está configurado para registrar vueltas en muelle (Requiere Burreo o Almacén Externo).']);
+        // OR 'scale' mode if they are marked as 'is_external_warehouse' or 'has_chief_foreman'
+        if ($vessel->apt_operation_type !== 'burreo' && !$vessel->is_external_warehouse && !$vessel->has_chief_foreman) {
+            return back()->withErrors(['vessel_id' => 'ALERTA: Este barco no está configurado para registrar vueltas en muelle (Requiere Burreo, Almacén Externo o Jefe de Cuadrilla).']);
         }
 
         // 1. Search for a pending LoadingOrder (Scale Entry MI)
@@ -94,8 +94,8 @@ class DockTripController extends Controller
             ->orderBy('created_at', 'desc')
             ->first();
 
-        // 2. STRICT CHECK: For external warehouse in SCALE mode, MI is mandatory
-        if (!$pendingOrder && $vessel->is_external_warehouse && $vessel->apt_operation_type === 'scale') {
+        // 2. STRICT CHECK: For external warehouse or chief foreman in SCALE mode, MI is mandatory
+        if (!$pendingOrder && $vessel->apt_operation_type === 'scale' && ($vessel->is_external_warehouse || $vessel->has_chief_foreman)) {
             return back()->withErrors([
                 'vessel_operator_id' => 'OPERACIÓN BLOQUEADA: Esta unidad no ha registrado su entrada en Báscula (Ticket MI). Debe pasar a Báscula primero.'
             ]);
