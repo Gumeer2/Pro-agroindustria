@@ -2605,7 +2605,11 @@ class WeightTicketController extends Controller
             'client' => $clientName,
             'sale_order' => $order->sale_order_folio,
             'sale_order_reference' => $order->customer_reference,
-            'withdrawal_letter' => $order->bill_of_lading ?? ($order->withdrawal_letter ?? 'N/A'),
+            'withdrawal_letter' => $order->bill_of_lading
+                ?: ($order->carta_porte
+                ?: ($order->shipment_order?->carta_porte
+                ?: ($order->shipment_order?->bill_of_lading
+                ?: ($order->withdrawal_letter ?: 'N/A')))),
 
             'driver' => $isSale && $order->shipment_order
                 ? ($order->shipment_order->operator_name ?? $order->operator_name ?? 'N/A')
