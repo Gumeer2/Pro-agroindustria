@@ -78,11 +78,14 @@ class ExitOperatorController extends Controller
 
         $operators = $query->with('clients')->orderBy('created_at', 'desc')->paginate(10);
         $clientsList = Client::orderBy('business_name')->get(['id', 'business_name']);
+        $isDocumentadorOnly = $user && $user->hasRole('Documentador') && !$user->hasRole('Admin');
 
         return Inertia::render('Documentation/ExitOperators/Index', [
             'operators' => $operators,
             'clients' => $clientsList,
             'filters' => $request->only(['search', 'status', 'client_id']),
+            'can_edit_operators' => !$isDocumentadorOnly,
+            'can_delete_operators' => !$isDocumentadorOnly,
         ]);
     }
 
@@ -565,6 +568,14 @@ class ExitOperatorController extends Controller
             }
         }
 
+        // Solo el Administrador puede modificar Línea real, Póliza, Vigencia y Licencia
+        if (!$user || !$user->hasRole('Admin')) {
+            $validated['real_transport_line'] = $operator->real_transport_line;
+            $validated['policy'] = $operator->policy;
+            $validated['validity'] = $operator->validity;
+            $validated['license'] = $operator->license;
+        }
+
         $this->ensureTransportLinesExist($validated['transport_line']);
 
         $operator = ExitOperator::create($validated);
@@ -580,6 +591,10 @@ class ExitOperatorController extends Controller
         $user = request()->user();
         if ($user && $user->hasRole('Clientes') && !$user->hasRole('Admin')) {
             return redirect()->route('clients.index');
+        }
+        if ($user && $user->hasRole('Documentador') && !$user->hasRole('Admin')) {
+            return redirect()->route('documentation.exit-operators.index')
+                ->with('error', 'Los usuarios con rol Documentador no tienen permiso para modificar operadores.');
         }
 
         $operator = ExitOperator::with('clients')->findOrFail($id);
@@ -599,6 +614,7 @@ class ExitOperatorController extends Controller
         return Inertia::render('Documentation/ExitOperators/Edit', [
             'operator' => $operator,
             'clients' => $clients,
+            'is_admin' => (bool) ($user && $user->hasRole('Admin')),
         ]);
     }
 
@@ -607,6 +623,16 @@ class ExitOperatorController extends Controller
         $user = $request->user();
         if ($user && $user->hasRole('Clientes') && !$user->hasRole('Admin')) {
             return redirect()->route('clients.index');
+        }
+        if ($user && $user->hasRole('Documentador') && !$user->hasRole('Admin')) {
+            return redirect()->route('documentation.exit-operators.index')
+                ->with('error', 'Los usuarios con rol Documentador no tienen permiso para modificar operadores.');
+        }
+
+        $user = $request->user();
+        if ($user && $user->hasRole('Documentador') && !$user->hasRole('Admin')) {
+            return redirect()->route('documentation.exit-operators.index')
+                ->with('error', 'Los usuarios con rol Documentador no tienen permiso para eliminar operadores.');
         }
 
         $operator = ExitOperator::findOrFail($id);
@@ -653,6 +679,14 @@ class ExitOperatorController extends Controller
             }
         }
 
+        // Solo el Administrador puede modificar Línea real, Póliza, Vigencia y Licencia
+        if (!$user || !$user->hasRole('Admin')) {
+            $validated['real_transport_line'] = $operator->real_transport_line;
+            $validated['policy'] = $operator->policy;
+            $validated['validity'] = $operator->validity;
+            $validated['license'] = $operator->license;
+        }
+
         $this->ensureTransportLinesExist($validated['transport_line']);
 
         $oldName = $operator->name;
@@ -683,6 +717,12 @@ class ExitOperatorController extends Controller
             return redirect()->route('clients.index');
         }
 
+        $user = $request->user();
+        if ($user && $user->hasRole('Documentador') && !$user->hasRole('Admin')) {
+            return redirect()->route('documentation.exit-operators.index')
+                ->with('error', 'Los usuarios con rol Documentador no tienen permiso para eliminar operadores.');
+        }
+
         $operator = ExitOperator::findOrFail($id);
         $operator->status = $operator->status === 'active' ? 'vetoed' : 'active';
         $operator->save();
@@ -696,6 +736,12 @@ class ExitOperatorController extends Controller
         $user = request()->user();
         if ($user && $user->hasRole('Clientes') && !$user->hasRole('Admin')) {
             return redirect()->route('clients.index');
+        }
+
+        $user = $request->user();
+        if ($user && $user->hasRole('Documentador') && !$user->hasRole('Admin')) {
+            return redirect()->route('documentation.exit-operators.index')
+                ->with('error', 'Los usuarios con rol Documentador no tienen permiso para eliminar operadores.');
         }
 
         $operator = ExitOperator::findOrFail($id);
@@ -745,6 +791,12 @@ class ExitOperatorController extends Controller
 
             return redirect()->route('documentation.exit-operators.create', ['from' => 'clients'])
                 ->with('success', "Asignación del operador {$opName}" . ($ovFolio ? " (OV: {$ovFolio})" : "") . " eliminada correctamente.");
+        }
+
+        $user = $request->user();
+        if ($user && $user->hasRole('Documentador') && !$user->hasRole('Admin')) {
+            return redirect()->route('documentation.exit-operators.index')
+                ->with('error', 'Los usuarios con rol Documentador no tienen permiso para eliminar operadores.');
         }
 
         $operator = ExitOperator::findOrFail($id);

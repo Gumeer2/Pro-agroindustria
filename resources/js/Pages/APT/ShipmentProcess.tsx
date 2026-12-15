@@ -2288,6 +2288,31 @@ export default function ShipmentProcess({
         );
     });
 
+    const [historyPage, setHistoryPage] = useState(1);
+    const historyPageSize = 10;
+    const historyTotalPages = Math.max(1, Math.ceil(filteredHistory.length / historyPageSize));
+    const safeHistoryPage = Math.min(historyPage, historyTotalPages);
+    const paginatedHistory = filteredHistory.slice(
+        (safeHistoryPage - 1) * historyPageSize,
+        safeHistoryPage * historyPageSize
+    );
+
+    useEffect(() => {
+        setHistoryPage(1);
+    }, [historySearch, selectedWarehouseId, selectedCubicle]);
+
+    const visibleHistoryPages = (() => {
+        if (historyTotalPages <= 7) return Array.from({ length: historyTotalPages }, (_, i) => i + 1);
+        const pages: (number | "...")[] = [1];
+        if (safeHistoryPage > 3) pages.push("...");
+        const start = Math.max(2, safeHistoryPage - 1);
+        const end = Math.min(historyTotalPages - 1, safeHistoryPage + 1);
+        for (let p = start; p <= end; p++) pages.push(p);
+        if (safeHistoryPage < historyTotalPages - 2) pages.push("...");
+        pages.push(historyTotalPages);
+        return pages;
+    })();
+
     const currentUserName = auth?.user?.name || auth?.user?.username || "admin";
 
     const pageTitle = isEstibadorUser ? "Módulo de Estibadores" : "Gestión de proceso de embarques";
@@ -3312,8 +3337,8 @@ export default function ShipmentProcess({
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-gray-100">
-                                {filteredHistory.length > 0 ? (
-                                    filteredHistory.map((row) => {
+                                {paginatedHistory.length > 0 ? (
+                                    paginatedHistory.map((row) => {
                                         const samplingStatus = getOrderSamplingStatus(row);
                                         return (
                                         <tr
@@ -3906,6 +3931,53 @@ export default function ShipmentProcess({
                             </tbody>
                         </table>
                     </div>
+                    {filteredHistory.length > historyPageSize && (
+                        <div className="px-6 py-3 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <p className="text-xs text-gray-500 font-medium">
+                                Mostrando <span className="font-bold">{(safeHistoryPage - 1) * historyPageSize + 1}</span> a{" "}
+                                <span className="font-bold">{Math.min(safeHistoryPage * historyPageSize, filteredHistory.length)}</span> de{" "}
+                                <span className="font-bold">{filteredHistory.length}</span> registros
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    disabled={safeHistoryPage === 1}
+                                    onClick={() => setHistoryPage((prev) => Math.max(1, prev - 1))}
+                                    className="px-2.5 py-1 rounded border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                >
+                                    Anterior
+                                </button>
+                                {visibleHistoryPages.map((page, idx) =>
+                                    page === "..." ? (
+                                        <span key={`hist-ellipsis-${idx}`} className="px-1.5 text-xs text-gray-400">
+                                            ...
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            key={page}
+                                            onClick={() => setHistoryPage(page)}
+                                            className={`px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                                                safeHistoryPage === page
+                                                    ? "bg-indigo-700 text-white border-indigo-700"
+                                                    : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+                                            }`}
+                                        >
+                                            {page}
+                                        </button>
+                                    )
+                                )}
+                                <button
+                                    type="button"
+                                    disabled={safeHistoryPage === historyTotalPages}
+                                    onClick={() => setHistoryPage((prev) => Math.min(historyTotalPages, prev + 1))}
+                                    className="px-2.5 py-1 rounded border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                >
+                                    Siguiente
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
                 )}
             </div>

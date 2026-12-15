@@ -850,6 +850,31 @@ export default function Create({
     const filteredProgrammedTm = filteredClientOperators.reduce((acc, curr) => acc + (Number(curr.tm) || 0), 0);
     const filteredUniqueOVsCount = new Set(filteredClientOperators.map((o) => o.sales_order_id).filter(Boolean)).size;
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const pageSize = 10;
+    const totalPages = Math.max(1, Math.ceil(filteredClientOperators.length / pageSize));
+    const safePage = Math.min(currentPage, totalPages);
+    const paginatedClientOperators = filteredClientOperators.slice(
+        (safePage - 1) * pageSize,
+        safePage * pageSize
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [selectedDate, tableSearch]);
+
+    const visiblePages = (() => {
+        if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+        const pages: (number | "...")[] = [1];
+        if (safePage > 3) pages.push("...");
+        const start = Math.max(2, safePage - 1);
+        const end = Math.min(totalPages - 1, safePage + 1);
+        for (let p = start; p <= end; p++) pages.push(p);
+        if (safePage < totalPages - 2) pages.push("...");
+        pages.push(totalPages);
+        return pages;
+    })();
+
     // Standard form for Documentación module (12 fields)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
@@ -1071,7 +1096,7 @@ export default function Create({
                     <div className="bg-white rounded-2xl shadow-xl border border-gray-200/80 overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full divide-y divide-gray-200 text-xs table-auto">
-                                <thead className="bg-slate-50 text-slate-700 uppercase font-black tracking-wider text-[10px]">
+                                <thead className="bg-gradient-to-r from-indigo-800 to-indigo-900 text-white uppercase font-bold tracking-wider text-[11px]">
                                     <tr>
                                         <th className="px-2 py-2.5 text-left whitespace-nowrap">Orden de Venta</th>
                                         <th className="px-2.5 py-2.5 text-left">Operador</th>
@@ -1087,8 +1112,8 @@ export default function Create({
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 bg-white">
-                                    {filteredClientOperators.length > 0 ? (
-                                        filteredClientOperators.map((op) => {
+                                    {paginatedClientOperators.length > 0 ? (
+                                        paginatedClientOperators.map((op) => {
                                             const presUpper = (op.presentation || "").toUpperCase();
                                             const isGranel = presUpper === "GRANEL";
                                             const envaseText = isGranel ? "A GRANEL" : [op.sack || "25 KG", op.type].filter(Boolean).join(" - ");
@@ -1386,11 +1411,59 @@ export default function Create({
                             </table>
                         </div>
 
-                        {/* Pie de tabla con total de registros */}
+                        {/* Paginación y pie de tabla con total de registros */}
+                        {filteredClientOperators.length > pageSize && (
+                            <div className="px-6 py-3 bg-white border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <p className="text-xs text-gray-500">
+                                    Mostrando <span className="font-bold">{(safePage - 1) * pageSize + 1}</span> a{" "}
+                                    <span className="font-bold">{Math.min(safePage * pageSize, filteredClientOperators.length)}</span> de{" "}
+                                    <span className="font-bold">{filteredClientOperators.length}</span> registros
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        disabled={safePage === 1}
+                                        onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                                        className="px-2.5 py-1 rounded border border-gray-300 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                    >
+                                        Anterior
+                                    </button>
+                                    {visiblePages.map((page, idx) =>
+                                        page === "..." ? (
+                                            <span key={`ellipsis-${idx}`} className="px-1.5 text-xs text-gray-400">
+                                                ...
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                key={page}
+                                                onClick={() => setCurrentPage(page)}
+                                                className={`px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                                                    safePage === page
+                                                        ? "bg-indigo-700 text-white border-indigo-700"
+                                                        : "border-gray-300 text-gray-600 hover:bg-gray-50"
+                                                }`}
+                                            >
+                                                {page}
+                                            </button>
+                                        )
+                                    )}
+                                    <button
+                                        type="button"
+                                        disabled={safePage === totalPages}
+                                        onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                                        className="px-2.5 py-1 rounded border border-gray-300 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                    >
+                                        Siguiente
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="px-6 py-3 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-gray-500 font-medium gap-2">
                             <span>
-                                Mostrando <strong>{filteredClientOperators.length}</strong> de{" "}
-                                <strong>{client_operators.length}</strong> operador(es)
+                                Mostrando <strong>{paginatedClientOperators.length}</strong> de{" "}
+                                <strong>{filteredClientOperators.length}</strong> operador(es)
                                 {selectedDate && (
                                     <span className="ml-2 text-indigo-700 font-bold">
                                         • Jornada: {selectedDate} (Corte 5:00 AM)

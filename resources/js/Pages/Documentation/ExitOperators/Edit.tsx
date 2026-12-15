@@ -34,7 +34,7 @@ interface Operator {
     clients?: ClientItem[];
 }
 
-export default function Edit({ auth, operator, clients = [] }: { auth: any; operator: Operator; clients?: ClientItem[] }) {
+export default function Edit({ auth, operator, clients = [], is_admin = false }: { auth: any; operator: Operator; clients?: ClientItem[]; is_admin?: boolean }) {
     const { flash } = usePage<any>().props;
     const initialClientIds = operator.client_ids && operator.client_ids.length > 0
         ? operator.client_ids
@@ -125,13 +125,17 @@ export default function Edit({ auth, operator, clients = [] }: { auth: any; oper
 
                                 {/* Linea real */}
                                 <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-1">Linea real:</label>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">
+                                        Linea real:
+                                        {!is_admin && <span className="ml-2 text-xs font-normal text-amber-600">(Solo Admin)</span>}
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type="text"
                                             value={data.real_transport_line}
                                             onChange={(e) => setData("real_transport_line", e.target.value)}
-                                            className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 uppercase"
+                                            disabled={!is_admin}
+                                            className={`w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 uppercase ${!is_admin ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""}`}
                                             required
                                         />
                                         <Truck className="w-5 h-5 text-gray-400 absolute left-3 top-2" />
@@ -222,13 +226,17 @@ export default function Edit({ auth, operator, clients = [] }: { auth: any; oper
                             <div className="space-y-6">
                                 {/* Licencia */}
                                 <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-1">Licencia:</label>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">
+                                        Licencia:
+                                        {!is_admin && <span className="ml-2 text-xs font-normal text-amber-600">(Solo Admin)</span>}
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type="text"
                                             value={data.license}
                                             onChange={(e) => setData("license", e.target.value)}
-                                            className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 uppercase font-mono"
+                                            disabled={!is_admin}
+                                            className={`w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 uppercase font-mono ${!is_admin ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""}`}
                                             required
                                         />
                                         <CreditCard className="w-5 h-5 text-gray-400 absolute left-3 top-2" />
@@ -254,13 +262,17 @@ export default function Edit({ auth, operator, clients = [] }: { auth: any; oper
 
                                 {/* Poliza */}
                                 <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-1">Poliza:</label>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">
+                                        Poliza:
+                                        {!is_admin && <span className="ml-2 text-xs font-normal text-amber-600">(Solo Admin)</span>}
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type="text"
                                             value={data.policy}
                                             onChange={(e) => setData("policy", e.target.value)}
-                                            className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 uppercase"
+                                            disabled={!is_admin}
+                                            className={`w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 uppercase ${!is_admin ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""}`}
                                             required
                                         />
                                         <FileText className="w-5 h-5 text-gray-400 absolute left-3 top-2" />
@@ -270,13 +282,17 @@ export default function Edit({ auth, operator, clients = [] }: { auth: any; oper
 
                                 {/* Vigencia */}
                                 <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-1">Vigencia:</label>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">
+                                        Vigencia:
+                                        {!is_admin && <span className="ml-2 text-xs font-normal text-amber-600">(Solo Admin)</span>}
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type="date"
                                             value={data.validity}
                                             onChange={(e) => setData("validity", e.target.value)}
-                                            className="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10"
+                                            disabled={!is_admin}
+                                            className={`w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 py-2 pl-10 ${!is_admin ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""}`}
                                             required
                                         />
                                         <Calendar className="w-5 h-5 text-gray-400 absolute left-3 top-2" />

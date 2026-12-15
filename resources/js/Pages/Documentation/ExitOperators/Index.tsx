@@ -61,6 +61,8 @@ interface PageProps {
         success?: string;
         error?: string;
     };
+    can_edit_operators?: boolean;
+    can_delete_operators?: boolean;
 }
 
 export default function Index({
@@ -68,6 +70,8 @@ export default function Index({
     operators,
     filters,
     clients = [],
+    can_edit_operators = true,
+    can_delete_operators = true,
 }: PageProps) {
     const { flash } = usePage<any>().props;
     const [search, setSearch] = useState(filters.search || "");
@@ -371,13 +375,15 @@ export default function Index({
                                                                 QR
                                                             </Link>
 
-                                                            <Link
-                                                                href={route("documentation.exit-operators.edit", operator.id)}
-                                                                className="inline-flex items-center text-indigo-600 hover:text-indigo-900 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100 hover:border-indigo-300 transition-all font-bold"
-                                                            >
-                                                                <Edit className="w-4 h-4 mr-1.5" />
-                                                                Editar
-                                                            </Link>
+                                                            {can_edit_operators && (
+                                                                <Link
+                                                                    href={route("documentation.exit-operators.edit", operator.id)}
+                                                                    className="inline-flex items-center text-indigo-600 hover:text-indigo-900 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100 hover:border-indigo-300 transition-all font-bold"
+                                                                >
+                                                                    <Edit className="w-4 h-4 mr-1.5" />
+                                                                    Editar
+                                                                </Link>
+                                                            )}
                                                         </>
                                                     ) : (
                                                         <>
@@ -390,39 +396,43 @@ export default function Index({
                                                                 QR
                                                             </button>
 
-                                                            <button
-                                                                disabled
-                                                                title="Operador Vetado - No se puede editar"
-                                                                className="inline-flex items-center text-gray-400 bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200 cursor-not-allowed font-bold"
-                                                            >
-                                                                <Edit className="w-4 h-4 mr-1.5" />
-                                                                Editar
-                                                            </button>
+                                                            {can_edit_operators && (
+                                                                <button
+                                                                    disabled
+                                                                    title="Operador Vetado - No se puede editar"
+                                                                    className="inline-flex items-center text-gray-400 bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200 cursor-not-allowed font-bold"
+                                                                >
+                                                                    <Edit className="w-4 h-4 mr-1.5" />
+                                                                    Editar
+                                                                </button>
+                                                            )}
                                                         </>
                                                     )}
 
-                                                    <button
-                                                        onClick={() => {
-                                                            Swal.fire({
-                                                                title: '¿Eliminar Operador?',
-                                                                text: '¿Estás seguro de que deseas eliminar este operador? Esta acción no se puede deshacer.',
-                                                                icon: 'warning',
-                                                                showCancelButton: true,
-                                                                confirmButtonColor: '#ef4444',
-                                                                cancelButtonColor: '#6b7280',
-                                                                confirmButtonText: 'Sí, eliminar',
-                                                                cancelButtonText: 'Cancelar',
-                                                            }).then((result) => {
-                                                                if (result.isConfirmed) {
-                                                                    router.delete(route("documentation.exit-operators.destroy", operator.id));
-                                                                }
-                                                            });
-                                                        }}
-                                                        className="inline-flex items-center text-red-600 hover:text-red-900 bg-red-50 p-2 rounded-lg border border-red-100 hover:border-red-300 transition-all font-bold ml-2"
-                                                        title="Eliminar Operador"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
+                                                    {can_delete_operators && (
+                                                        <button
+                                                            onClick={() => {
+                                                                Swal.fire({
+                                                                    title: '¿Eliminar Operador?',
+                                                                    text: '¿Estás seguro de que deseas eliminar este operador? Esta acción no se puede deshacer.',
+                                                                    icon: 'warning',
+                                                                    showCancelButton: true,
+                                                                    confirmButtonColor: '#ef4444',
+                                                                    cancelButtonColor: '#6b7280',
+                                                                    confirmButtonText: 'Sí, eliminar',
+                                                                    cancelButtonText: 'Cancelar',
+                                                                }).then((result) => {
+                                                                    if (result.isConfirmed) {
+                                                                        router.delete(route("documentation.exit-operators.destroy", operator.id));
+                                                                    }
+                                                                });
+                                                            }}
+                                                            className="inline-flex items-center text-red-600 hover:text-red-900 bg-red-50 p-2 rounded-lg border border-red-100 hover:border-red-300 transition-all font-bold ml-2"
+                                                            title="Eliminar Operador"
+                                                        >
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
