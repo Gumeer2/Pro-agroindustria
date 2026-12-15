@@ -713,17 +713,27 @@ class DocumentationController extends Controller
                 $normalizePlate = static fn (?string $plate): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(trim((string) $plate)));
                 $opTractorNorm = $normalizePlate($op->tractor_plate ?? '');
 
-                // Obtener OEs activas (no canceladas) para este operador y detectar qué parte ya fue documentada
+                // Obtener OEs activas (no canceladas ni completadas) para este operador y detectar qué parte ya fue documentada
                 $activeOrders = ShipmentOrder::where('operator_name', $op->name)
                     ->where('status', '!=', 'cancelled')
+                    ->whereNotIn('status', ['completed', 'closed'])
                     ->orderBy('created_at', 'asc')
                     ->get()
-                    ->filter(function ($oe) use ($opTractorNorm, $normalizePlate) {
-                        if ($opTractorNorm === '') {
-                            return true;
+                    ->filter(function ($oe) use ($opTractorNorm, $normalizePlate, $isFullUnit) {
+                        if (($oe->destare_status ?? '') === 'completed') {
+                            return false;
                         }
-                        $oeTractorNorm = $normalizePlate($oe->tractor_plate ?? '');
-                        return $oeTractorNorm === '' || $oeTractorNorm === $opTractorNorm;
+                        $oeIsFull = str_contains(strtoupper((string) ($oe->unit_type ?? '')), 'FULL');
+                        if ($oe->unit_type && $oeIsFull !== $isFullUnit) {
+                            return false;
+                        }
+                        if ($opTractorNorm !== '') {
+                            $oeTractorNorm = $normalizePlate($oe->tractor_plate ?? '');
+                            if ($oeTractorNorm !== $opTractorNorm) {
+                                return false;
+                            }
+                        }
+                        return true;
                     })
                     ->values();
 
@@ -738,14 +748,18 @@ class DocumentationController extends Controller
                     if (!empty($a->shipment_order_id)) {
                         $matchedOe = ShipmentOrder::where('id', $a->shipment_order_id)
                             ->where('status', '!=', 'cancelled')
+                            ->whereNotIn('status', ['completed', 'closed'])
                             ->first();
 
-                        // Limpiar emparejamiento erróneo si la OE pertenece a una OV distinta o a otro tracto (ej. mismo nombre de operador)
+                        // Limpiar emparejamiento erróneo si la OE pertenece a una OV distinta, otro tipo de unidad, otro tracto o ya fue destarada
                         $oeTractorNorm = $matchedOe ? $normalizePlate($matchedOe->tractor_plate ?? '') : '';
+                        $oeIsFull = $matchedOe ? str_contains(strtoupper((string) ($matchedOe->unit_type ?? '')), 'FULL') : $isFullUnit;
                         $mismatchSalesOrder = $matchedOe && !empty($a->sales_order_id) && !empty($matchedOe->sales_order_id) && (string)$matchedOe->sales_order_id !== (string)$a->sales_order_id;
-                        $mismatchTractor = $matchedOe && $opTractorNorm !== '' && $oeTractorNorm !== '' && $oeTractorNorm !== $opTractorNorm;
+                        $mismatchTractor = $matchedOe && $opTractorNorm !== '' && $oeTractorNorm !== $opTractorNorm;
+                        $mismatchUnitType = $matchedOe && !empty($matchedOe->unit_type) && $oeIsFull !== $isFullUnit;
+                        $alreadyDestared = $matchedOe && (($matchedOe->destare_status ?? '') === 'completed');
 
-                        if ($mismatchSalesOrder || $mismatchTractor) {
+                        if ($mismatchSalesOrder || $mismatchTractor || $mismatchUnitType || $alreadyDestared) {
                             $a->update(['shipment_order_id' => null]);
                             $matchedOe = null;
                         }
